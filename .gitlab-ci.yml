@@ -49,7 +49,7 @@ cache:
     - 'mvn $MAVEN_CLI_OPTS verify'
   artifacts:
     paths:
-      - plugin/target/*.jar                             #Grab the built jars
+      - plugin/target/                           #Grab the built jars
       - plugin/target/site/jacoco/jacoco.xml
     reports:
       junit:
