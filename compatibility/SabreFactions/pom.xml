@@ -29,6 +29,12 @@
       <groupId>com.github.SaberLLC</groupId>
       <artifactId>Saber-Factions</artifactId>
       <version>2.3.3-STABLE</version>
+      <exclusions>
+        <exclusion>
+            <groupId>*</groupId>
+            <artifactId>*</artifactId>
+        </exclusion>
+    </exclusions>
     </dependency>
   </dependencies>
 </project>
