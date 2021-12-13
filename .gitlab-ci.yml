@@ -85,7 +85,7 @@ spotbugs-sast:
     - build:jdk17
   variables:
     MAVEN_REPO_PATH: /builds/BlockStack/ArtMap/.m2/repository
-    COMPILE: "false"
+    COMPILE: "true"
   artifacts:
     reports:
       sast: gl-sast-report.json
