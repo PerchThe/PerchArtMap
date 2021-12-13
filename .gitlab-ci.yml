@@ -84,7 +84,7 @@ spotbugs-sast:
   dependencies:
     - build:jdk17
   variables:
-    MAVEN_REPO_PATH: ./.m2/repository
+    MAVEN_REPO_PATH: /builds/BlockStack/ArtMap/.m2/repository
     COMPILE: "false"
   artifacts:
     reports:
