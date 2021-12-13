@@ -161,12 +161,10 @@ release:generate-release:
     - npm install @semantic-release/git @semantic-release/changelog @semantic-release/exec -D
   script:
     - semantic-release --dry-run
-    - cat build.env
+    - cat build.env || echo 'A release was not generated!'
   artifacts:
     reports:
       dotenv: build.env
-  only:
-    - master
 
 release:tag:
   stage: release
@@ -174,3 +172,5 @@ release:tag:
   needs: ["publish:jdk17"]
   script:
     - semantic-release
+  only:
+    - master
