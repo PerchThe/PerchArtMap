@@ -1,8 +1,11 @@
+include:
+- template: Security/SAST.gitlab-ci.yml
+
 stages:
   - generate-release
   - sast
   - build
-  - coverage
+  - test
   - integration
   - publish
   - release
@@ -61,8 +64,8 @@ build:jdk16:
 build:jdk17:
   extends: [.jdk17, .build]
 
-coverage:
-  stage: coverage
+test-coverage:
+  stage: test
   image: registry.gitlab.com/haynes/jacoco2cobertura:1.0.7
   script:
     # convert report from jacoco to cobertura, using relative project path
@@ -71,6 +74,10 @@ coverage:
   artifacts:
     reports:
       cobertura: plugin/target/site/cobertura.xml
+
+sast:
+  stage: test
+  needs: build:jdk17
 
 ################################################################################################
 # Publish
