@@ -80,6 +80,16 @@ sast:
   stage: test
   needs: ["build:jdk17"]
 
+spotbugs-sast:
+  dependencies:
+    - build:jdk17
+  variables:
+    MAVEN_REPO_PATH: ./.m2/repository
+    COMPILE: "false"
+  artifacts:
+    reports:
+      sast: gl-sast-report.json
+
 ################################################################################################
 # Publish
 ################################################################################################
