@@ -77,7 +77,7 @@ test-coverage:
 
 sast:
   stage: test
-  needs: build:jdk17
+  needs: ["build:jdk17"]
 
 ################################################################################################
 # Publish
