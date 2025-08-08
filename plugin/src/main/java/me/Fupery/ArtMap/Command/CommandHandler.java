@@ -88,6 +88,19 @@ public class CommandHandler implements CommandExecutor {
 				((Player) sender).getInventory().setItemInMainHand(map);
 			}
 		});
+
+		commands.put("gallery", new AsyncCommand("artmap.menu", "/artmap gallery", true) {
+			@Override
+			public void runCommand(CommandSender sender, String[] args, ReturnMessage msg) {
+				if (sender instanceof Player player) {
+                    ArtMap.instance().getScheduler().SYNC.run(() -> {
+						ArtMap.instance().getMenuHandler().openMenu(player, ArtMap.instance().getMenuHandler().MENU.ARTIST.get(player));
+					});
+				} else {
+					sender.sendMessage("Only players can use this command.");
+				}
+			}
+		});
 		
 		commands.put("give", new AsyncCommand("artmap.admin", "/art give <player> <easel|canvas|paintbrush|unsaved:<id>|artwork:<title>> [amount]", true) {
 			@Override
@@ -185,9 +198,9 @@ public class CommandHandler implements CommandExecutor {
                 Lang.HELP.send(sender);
             }
 
-        } else {
+		} else {
 			commands.get("help").runPlayerCommand(sender, fixedArgs);
-        }
+		}
         return true;
     }
 
