@@ -7,6 +7,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.logging.Level;
 
+import me.Fupery.ArtMap.Menu.Button.ArtistMenuButton;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -71,7 +72,7 @@ public abstract class ListMenu extends CacheableMenu {
         if (page < 1) {
             if (this.parent.isPresent()) {
                 String[] back = { ChatColor.RED.toString() + ChatColor.BOLD + LEFT_ARROW };
-                buttons[0] = new LinkedButton(this.parent.get(), Material.MAGENTA_GLAZED_TERRACOTTA, back);
+                buttons[0] = new ArtistMenuButton(this.parent.get(), Material.MAGENTA_GLAZED_TERRACOTTA, back);
             } else {
                 buttons[0] = new CloseButton();
             }
