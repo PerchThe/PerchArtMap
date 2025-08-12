@@ -71,8 +71,8 @@ public abstract class ListMenu extends CacheableMenu {
 
         if (page < 1) {
             if (this.parent.isPresent()) {
-                String[] back = { ChatColor.RED.toString() + ChatColor.BOLD + LEFT_ARROW };
-                buttons[0] = new ArtistMenuButton(this.parent.get(), Material.MAGENTA_GLAZED_TERRACOTTA, back);
+                String[] back = { ChatColor.GRAY.toString() + ("«") + ChatColor.RED.toString() + ("Previous Page") };
+                buttons[0] = new ArtistMenuButton(this.parent.get(), Material.RED_STAINED_GLASS_PANE, back);
             } else {
                 buttons[0] = new CloseButton();
             }

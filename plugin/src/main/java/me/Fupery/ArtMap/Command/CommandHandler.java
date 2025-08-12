@@ -1,10 +1,13 @@
 package me.Fupery.ArtMap.Command;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Optional;
-import java.util.logging.Level;
-
+import me.Fupery.ArtMap.ArtMap;
+import me.Fupery.ArtMap.Event.PlayerOpenMenuEvent;
+import me.Fupery.ArtMap.IO.MapArt;
+import me.Fupery.ArtMap.Menu.Handler.MenuHandler;
+import me.Fupery.ArtMap.Recipe.ArtItem;
+import me.Fupery.ArtMap.Recipe.ArtMaterial;
+import me.Fupery.ArtMap.Utils.ItemUtils;
+import me.Fupery.ArtMap.api.Config.Lang;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -18,14 +21,10 @@ import org.bukkit.map.MapRenderer;
 import org.bukkit.map.MapView;
 import org.bukkit.map.MapView.Scale;
 
-import me.Fupery.ArtMap.ArtMap;
-import me.Fupery.ArtMap.api.Config.Lang;
-import me.Fupery.ArtMap.Event.PlayerOpenMenuEvent;
-import me.Fupery.ArtMap.IO.MapArt;
-import me.Fupery.ArtMap.Menu.Handler.MenuHandler;
-import me.Fupery.ArtMap.Recipe.ArtItem;
-import me.Fupery.ArtMap.Recipe.ArtMaterial;
-import me.Fupery.ArtMap.Utils.ItemUtils;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Optional;
+import java.util.logging.Level;
 
 public class CommandHandler implements CommandExecutor {
 
@@ -88,6 +87,8 @@ public class CommandHandler implements CommandExecutor {
 				((Player) sender).getInventory().setItemInMainHand(map);
 			}
 		});
+
+
 
 		commands.put("gallery", new AsyncCommand("artmap.menu", "/artmap gallery", true) {
 			@Override
@@ -199,7 +200,13 @@ public class CommandHandler implements CommandExecutor {
             }
 
 		} else {
-			commands.get("help").runPlayerCommand(sender, fixedArgs);
+			// No arguments = open DeluxeMenus menu instead of default help
+			if (sender instanceof Player player) {
+                Bukkit.dispatchCommand(player, "dm open artmapmenu");
+			} else {
+				// Console still sees normal help
+				Lang.Array.CONSOLE_HELP.send(sender);
+			}
 		}
         return true;
     }

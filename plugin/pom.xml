@@ -332,6 +332,16 @@
 			<version>1.15.10</version>
 			<scope>test</scope>
 		  </dependency>
+        <dependency>
+            <groupId>com.gitlab.blockstack</groupId>
+            <artifactId>ArtMap-api</artifactId>
+        </dependency>
+		<dependency>
+			<groupId>org.spigotmc</groupId>
+			<artifactId>spigot-api</artifactId>
+			<version>1.20.1-R0.1-SNAPSHOT</version>
+			<scope>compile</scope>
+		</dependency>
 	</dependencies>
 	<scm>
 		<url>https://gitlab.com/BlockStack/ArtMap</url>
