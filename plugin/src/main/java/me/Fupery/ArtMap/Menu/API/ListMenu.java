@@ -66,12 +66,12 @@ public abstract class ListMenu extends CacheableMenu {
 
     @Override
     public Future<Button[]> getButtons() {
-        int maxButtons = 25;
-        Button[] buttons = new Button[maxButtons + 2];
+        int maxButtons = 52;
+        Button[] buttons = new Button[maxButtons + 2]; // Makes the 54
 
         if (page < 1) {
             if (this.parent.isPresent()) {
-                String[] back = { ChatColor.GRAY.toString() + ("«") + ChatColor.RED.toString() + ("Previous Page") };
+                String[] back = { ChatColor.GRAY.toString() + ("«") + (" ") + ChatColor.RED.toString() + ("Previous Page") };
                 buttons[0] = new ArtistMenuButton(this.parent.get(), Material.RED_STAINED_GLASS_PANE, back);
             } else {
                 buttons[0] = new CloseButton();
@@ -99,7 +99,6 @@ public abstract class ListMenu extends CacheableMenu {
 
         if (pageLength > 0) {
             int end = (pageLength >= maxButtons) ? maxButtons : pageLength;
-
             System.arraycopy(listItems.toArray(), start, buttons, 1, end);
 
             if (listItems.size()> (maxButtons + start)) {
@@ -109,10 +108,36 @@ public abstract class ListMenu extends CacheableMenu {
                     buttons[maxButtons + 1].setAmount(page + 1);
                 }
 
-            } else {
-                buttons[maxButtons + 1] = null;
             }
         }
+
+        // --- BORDER DECORATION ---
+        int rows = 6; // 54-slot chest = 6 rows
+        int cols = 9;
+
+        for (int slot = 0; slot < buttons.length; slot++) {
+            // If already occupied by a real button, skip
+            if (buttons[slot] != null) continue;
+
+            int row = slot / cols;
+            int col = slot % cols;
+
+            boolean isBorder = (row == 0 || row == rows - 1 || col == 0 || col == cols - 1);
+
+            if (isBorder) {
+                Material paneType = ((row + col) % 2 == 0)
+                        ? Material.ORANGE_STAINED_GLASS_PANE
+                        : Material.WHITE_STAINED_GLASS_PANE;
+
+                buttons[slot] = new Button(paneType, " ") {
+                    @Override
+                    public void onClick(Player player, ClickType clickType) {
+                        // do nothing — purely decorative
+                    }
+                };
+            }
+        }
+
         return CompletableFuture.completedFuture(buttons);
     }
 
@@ -129,7 +154,7 @@ public abstract class ListMenu extends CacheableMenu {
         boolean forward;
 
         private PageButton(boolean forward) {
-			super(forward ? Material.MAGENTA_GLAZED_TERRACOTTA : Material.BARRIER, forward ? ChatColor.GREEN.toString() + ChatColor.BOLD + RIGHT_ARROW : ChatColor.GREEN.toString() + ChatColor.BOLD + LEFT_ARROW);
+			super(forward ? Material.GREEN_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE, forward ? ChatColor.GRAY.toString() + ("»") + ("") + ChatColor.GREEN.toString() + ("Next Page") : ChatColor.GRAY.toString() + ("«") + (" ") + ChatColor.RED.toString() + ("Previous Page"));
             this.forward = forward;
         }
 

@@ -342,7 +342,13 @@
 			<version>1.20.1-R0.1-SNAPSHOT</version>
 			<scope>compile</scope>
 		</dependency>
-	</dependencies>
+        <dependency>
+            <groupId>commons-lang</groupId>
+            <artifactId>commons-lang</artifactId>
+            <version>2.6</version>
+            <scope>compile</scope>
+        </dependency>
+    </dependencies>
 	<scm>
 		<url>https://gitlab.com/BlockStack/ArtMap</url>
 		<developerConnection>wispoffates</developerConnection>
