@@ -32,13 +32,13 @@ public abstract class ListMenu extends CacheableMenu {
     protected Optional<MenuFactory> parent = Optional.empty();
 
     protected ListMenu(String heading, int page) {
-        super(heading, InventoryType.CHEST);
+        super(heading, new MenuType(54)); // force full 6-row chest
         this.page = page;
         this.cachedButtons = null;
     }
 
     protected ListMenu(String heading, MenuFactory parent, int page) {
-        super(heading, InventoryType.CHEST);
+        super(heading, new MenuType(54)); // force full 6-row chest
         this.page = page;
         this.cachedButtons = null;
         this.parent = Optional.of(parent);
@@ -149,11 +149,11 @@ public abstract class ListMenu extends CacheableMenu {
 
     protected abstract Future<List<Button>> getListItems();
 
-    private class PageButton extends Button {
+    protected class PageButton extends Button {
 
         boolean forward;
 
-        private PageButton(boolean forward) {
+        public PageButton(boolean forward) {
 			super(forward ? Material.GREEN_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE, forward ? ChatColor.GRAY.toString() + ("»") + ("") + ChatColor.GREEN.toString() + ("Next Page") : ChatColor.GRAY.toString() + ("«") + (" ") + ChatColor.RED.toString() + ("Previous Page"));
             this.forward = forward;
         }

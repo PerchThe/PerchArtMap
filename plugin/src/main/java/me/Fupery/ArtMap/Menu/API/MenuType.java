@@ -6,30 +6,46 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 
 /**
- * Wrapper for menu types that supports both InventoryType and inventory size
+ * Wrapper around Bukkit inventories, supporting both InventoryTypes
+ * and custom chest sizes (multiples of 9 between 9 and 54).
  */
 public class MenuType {
 
-    private final InventoryType inventoryType;
-    private final int size;
+    private final InventoryType type;
+    private final int size; // used only if type == CHEST
 
-    public MenuType(InventoryType inventoryType) {
-        this.inventoryType = inventoryType;
-        this.size = (inventoryType != null) ? inventoryType.getDefaultSize() : -1;
+    /**
+     * Create a MenuType using a Bukkit InventoryType.
+     */
+    public MenuType(InventoryType type) {
+        this.type = type;
+        this.size = type.getDefaultSize();
     }
 
+    /**
+     * Create a custom chest size menu.
+     * Size must be a multiple of 9 between 9 and 54.
+     */
     public MenuType(int size) {
+        if (size < 9 || size > 54 || size % 9 != 0) {
+            throw new IllegalArgumentException("Chest size must be 9–54 and a multiple of 9. Got: " + size);
+        }
+        this.type = InventoryType.CHEST;
         this.size = size;
-        this.inventoryType = null;
     }
 
-    public Inventory createInventory(Player player, String heading) {
-        if (inventoryType != null) return Bukkit.createInventory(player, inventoryType, heading);
-        else if (size > 0) return Bukkit.createInventory(player, size, heading);
-        else return null;
+    public Inventory createInventory(Player player, String title) {
+        if (type == InventoryType.CHEST) {
+            return Bukkit.createInventory(player, size, title);
+        }
+        return Bukkit.createInventory(player, type, title);
     }
 
-    public int getDefaultSize() {
+    public InventoryType getType() {
+        return type;
+    }
+
+    public int getSize() {
         return size;
     }
 }
