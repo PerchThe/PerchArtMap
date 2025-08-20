@@ -56,7 +56,7 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 			return;
 		ItemStack offHand = viewer.getInventory().getItemInOffHand();
 		if (isPreviewItem(offHand))
-			viewer.getInventory().setItemInOffHand(new ItemStack(Material.AIR));	
+			viewer.getInventory().setItemInOffHand(new ItemStack(Material.AIR));
 	}
 
 	@Override
@@ -198,7 +198,7 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 							} catch (SQLException | NoSuchFieldException | IllegalAccessException e) {
 								ArtMap.instance().getLogger().log(Level.SEVERE, "Rename Artwork Failure!", e);
 								player.sendMessage("Error Renaming Artwork check logs.");
-            					return; 
+								return;
 							}
 						});
 						return Collections.singletonList(AnvilGUI.ResponseAction.close());

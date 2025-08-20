@@ -30,7 +30,7 @@ public class Palette_1_18 implements Palette {
 			STONE 				= new BasicDye(Lang.DYE_STONE.get(), "STONE", 11, ChatColor.DARK_GRAY, Material.GHAST_TEAR), 
 			WATER 				= new BasicDye(Lang.DYE_WATER.get(), "WATER", 12, ChatColor.DARK_BLUE, Material.LAPIS_BLOCK), 
 	        DARK_WOOD			= new BasicDye(Lang.DYE_DARK_WOOD.get(), "DARK_WOOD", 13, ChatColor.GREEN, Material.DARK_OAK_LOG),															
-			WHITE 				= new BasicDye(Lang.DYE_WHITE.get(), "WHITE", 14, ChatColor.WHITE, Material.WHITE_DYE),
+			WHITE 				= new BasicDye(Lang.DYE_WHITE.get(), "WHITE", 14, ChatColor.WHITE, Material.WHITE_DYE, Material.BONE_MEAL),
 	        ORANGE 				= new BasicDye(Lang.DYE_ORANGE.get(), "ORANGE", 15, ChatColor.GOLD, Material.ORANGE_DYE),
 	        MAGENTA 			= new BasicDye(Lang.DYE_MAGENTA.get(), "MAGENTA", 16, ChatColor.LIGHT_PURPLE, Material.MAGENTA_DYE),
 	        LIGHT_BLUE 			= new BasicDye(Lang.DYE_LIGHT_BLUE.get(), "LIGHT_BLUE", 17, ChatColor.BLUE, Material.LIGHT_BLUE_DYE),
@@ -99,7 +99,7 @@ public class Palette_1_18 implements Palette {
 	public ArtDye getDye(ItemStack item) {
 		for (ArtDye[] dyeList : new ArtDye[][] { dyes, tools }) {
 			for (ArtDye dye : dyeList) {
-				if (item.getType() == dye.getMaterial()) {
+				if (dye.getMaterials().contains(item.getType())) {
 					return dye;
 				}
 			}

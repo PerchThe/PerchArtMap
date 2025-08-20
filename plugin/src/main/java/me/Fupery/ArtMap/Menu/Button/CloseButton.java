@@ -12,7 +12,7 @@ import me.Fupery.ArtMap.Menu.Event.MenuCloseReason;
 public class CloseButton extends Button {
 
     public CloseButton() {
-        super(Material.BARRIER, Lang.Array.HELP_CLOSE.get());
+        super(Material.RED_STAINED_GLASS_PANE, Lang.Array.HELP_CLOSE.get());
     }
 
     @Override

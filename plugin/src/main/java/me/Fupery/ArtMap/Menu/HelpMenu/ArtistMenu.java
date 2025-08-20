@@ -102,20 +102,65 @@ public class ArtistMenu extends ListMenu implements ChildMenu {
 
 	@Override
 	public Future<Button[]> getButtons() {
-		int maxButtons = 52;
-		Button[] buttons = new Button[maxButtons + 2]; // 54 slots
+		int inventorySize = 54;
+		Button[] buttons = new Button[inventorySize];
 
-		// Ensure cached buttons are loaded first
+		// Load cached buttons if not loaded
 		if (cachedButtons == null) {
 			try {
 				cachedButtons = getListItems().get();
 			} catch (Exception e) {
-				ArtMap.instance().getLogger().log(Level.SEVERE,"Interrupted creating menu buttons!",e);
-				cachedButtons = new ArrayList<>(); // fallback to empty list
+				ArtMap.instance().getLogger().log(Level.SEVERE, "Interrupted creating menu buttons!", e);
+				cachedButtons = new ArrayList<>();
 			}
 		}
 
-		// 1️⃣ Place backward page button (slot 0)
+		boolean[] occupied = new boolean[inventorySize];
+
+		// Reserved slots
+		occupied[4] = true;
+		occupied[49] = true;
+
+		// Decorative panes
+		for (int slot : WSGP_SLOTS) {
+			if (slot >= 0 && slot < inventorySize) {
+				buttons[slot] = new Button(Material.WHITE_STAINED_GLASS_PANE, " ") {
+					@Override
+					public void onClick(Player player, ClickType clickType) {}
+				};
+				occupied[slot] = true;
+			}
+		}
+		for (int slot : GSGP_SLOTS) {
+			if (slot >= 0 && slot < inventorySize) {
+				buttons[slot] = new Button(Material.ORANGE_STAINED_GLASS_PANE, " ") {
+					@Override
+					public void onClick(Player player, ClickType clickType) {}
+				};
+				occupied[slot] = true;
+			}
+		}
+
+		// 1️⃣ Collect free slots for player heads
+		List<Integer> freeSlots = new ArrayList<>();
+		for (int i = 0; i < inventorySize; i++) {
+			if (!occupied[i]) freeSlots.add(i);
+		}
+
+		int maxButtonsPerPage = freeSlots.size();
+		int start = page * maxButtonsPerPage;
+		int end = Math.min(start + maxButtonsPerPage, cachedButtons.size());
+
+		// 2️⃣ Place player heads in free slots
+		int index = 0;
+		for (int slot : freeSlots) {
+			if (start + index >= end) break;
+			buttons[slot] = cachedButtons.get(start + index);
+			index++;
+			occupied[slot] = true;
+		}
+
+		// 3️⃣ Back button at slot 0
 		if (page < 1) {
 			if (this.parent.isPresent()) {
 				String[] back = { ChatColor.GRAY + "« " + ChatColor.RED + "Previous Page" };
@@ -125,54 +170,28 @@ public class ArtistMenu extends ListMenu implements ChildMenu {
 			}
 		} else {
 			buttons[0] = new PageButton(false);
-			if (page > 0) buttons[0].setAmount(page);
+			buttons[0].setAmount(page); // show current page
 		}
+		occupied[0] = true;
 
-		// 2️⃣ Place forward page button (slot 8)
-		int startIndexNextPage = (page + 1) * maxButtons;
+		// 4️⃣ Forward button at slot 8
+		int startIndexNextPage = (page + 1) * maxButtonsPerPage;
 		if (startIndexNextPage < cachedButtons.size()) {
-			// There is a next page
 			buttons[8] = new PageButton(true);
 			buttons[8].setAmount(page + 2);
 		} else {
-			// No next page → show decorative pane
 			buttons[8] = new Button(Material.WHITE_STAINED_GLASS_PANE, " ") {
 				@Override
 				public void onClick(Player player, ClickType clickType) {}
 			};
 		}
-
-		// 3️⃣ Place decorative panes, skip 0, 4, 8, 49
-		for (int slot : WSGP_SLOTS) {
-			if (slot == 0 || slot == 4 || slot == 8 || slot == 49) continue;
-			buttons[slot] = new Button(Material.WHITE_STAINED_GLASS_PANE, " ") {
-				@Override
-				public void onClick(Player player, ClickType clickType) {}
-			};
-		}
-		for (int slot : GSGP_SLOTS) {
-			if (slot == 0 || slot == 4 || slot == 8 || slot == 49) continue;
-			buttons[slot] = new Button(Material.ORANGE_STAINED_GLASS_PANE, " ") {
-				@Override
-				public void onClick(Player player, ClickType clickType) {}
-			};
-		}
-
-		// 4️⃣ Fill remaining empty slots with artist heads
-		List<Button> listItems = cachedButtons;
-		int start = page * maxButtons;
-		int index = 0;
-
-		for (int i = 0; i < buttons.length; i++) {
-			if (i == 0 || i == 4 || i == 8 || i == 49) continue;
-			if (buttons[i] == null && index + start < listItems.size()) {
-				buttons[i] = listItems.get(index + start);
-				index++;
-			}
-		}
+		occupied[8] = true;
 
 		return CompletableFuture.completedFuture(buttons);
 	}
+
+
+
 
 	public Player getViewer() {
 		return Bukkit.getPlayer(this.viewer.getUniqueId());
