@@ -1,11 +1,12 @@
 package me.Fupery.ArtMap.Menu.Handler;
 
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.InventoryType; // <-- needed
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -35,46 +36,78 @@ public abstract class CacheableMenu implements MenuTemplate {
         this.type = type;
     }
 
-    private void loadButtons(Inventory inventory) {
-        try {
-            buttons = getButtons().get();
-        } catch (InterruptedException | ExecutionException e) {
-            ArtMap.instance().getLogger().warning("Failure loading menu butttons.  Please submit a gitlab issue!");
-        }
-        for (int slot = 0; slot < buttons.length && slot < inventory.getSize(); slot++) {
-            if (buttons[slot] != null) inventory.setItem(slot, buttons[slot]);
-            else inventory.setItem(slot, new ItemStack(Material.AIR));
+    private void setButtonsSync(Inventory inventory, Button[] buttonsToSet) {
+        this.buttons = buttonsToSet;
+        int size = inventory.getSize();
+        for (int slot = 0; slot < size; slot++) {
+            ItemStack toSet;
+            if (buttons != null && slot < buttons.length && buttons[slot] != null) {
+                // Button is used directly, matching your original codebase
+                toSet = buttons[slot];
+            } else {
+                toSet = new ItemStack(Material.AIR);
+            }
+            inventory.setItem(slot, toSet);
         }
     }
 
     Inventory open(Player player) {
-        ArtMap.instance();
         Inventory inventory = this.type.createInventory(player, heading);
-		ArtMap.instance().getScheduler().ASYNC.run(() -> {
-			loadButtons(inventory);
-			ArtMap.instance().getScheduler().SYNC.run(() -> {
-				player.openInventory(inventory);
-				onMenuOpenEvent(player);
-				this.open = true;
-			});
+
+        // Load buttons async, apply sync
+        ArtMap.instance().getScheduler().ASYNC.run(() -> {
+            Button[] loadedButtons;
+            try {
+                loadedButtons = getButtons().get();
+            } catch (InterruptedException | ExecutionException e) {
+                ArtMap.instance().getLogger().warning("Failure loading menu buttons. Please submit a GitLab issue!");
+                loadedButtons = new Button[0];
+            }
+
+            Button[] finalLoadedButtons = loadedButtons;
+            ArtMap.instance().getScheduler().SYNC.run(() -> {
+                setButtonsSync(inventory, finalLoadedButtons);
+                player.openInventory(inventory);
+                onMenuOpenEvent(player);
+                this.open = true;
+            });
         });
+
         return inventory;
     }
 
     protected void refresh(Player player) {
         Inventory inventory = player.getOpenInventory().getTopInventory();
+        if (inventory == null) return;
+
         ArtMap.instance().getScheduler().ASYNC.run(() -> {
-			loadButtons(inventory);
-			ArtMap.instance().getScheduler().SYNC.run(() -> {
+            Button[] loadedButtons;
+            try {
+                loadedButtons = getButtons().get();
+            } catch (InterruptedException | ExecutionException e) {
+                ArtMap.instance().getLogger().warning("Failure refreshing menu buttons. Please submit a GitLab issue!");
+                loadedButtons = new Button[0];
+            }
+
+            Button[] finalLoadedButtons = loadedButtons;
+            ArtMap.instance().getScheduler().SYNC.run(() -> {
+                setButtonsSync(inventory, finalLoadedButtons);
                 player.updateInventory();
                 onMenuRefreshEvent(player);
             });
         });
     }
 
-    void click(Player player, int slot, ClickType clickType) {
-        if (slot >= 0 && slot < buttons.length && buttons[slot] != null)
+    // NEW: 4-argument click signature, but only act on top-inventory clicks
+    void click(Player player, int slot, ClickType clickType, Inventory clickedInventory) {
+        Inventory topInventory = player.getOpenInventory().getTopInventory();
+        if (clickedInventory == null || topInventory == null || !clickedInventory.equals(topInventory)) {
+            return; // allow player-inventory interactions
+        }
+
+        if (buttons != null && slot >= 0 && slot < buttons.length && buttons[slot] != null) {
             buttons[slot].onClick(player, clickType);
+        }
         onMenuClickEvent(player, slot, clickType);
     }
 
@@ -87,4 +120,21 @@ public abstract class CacheableMenu implements MenuTemplate {
     boolean isOpen() {
         return open;
     }
+
+    /* ======== Interface methods from MenuTemplate must remain PUBLIC ======== */
+
+    @Override
+    public abstract Future<Button[]> getButtons();
+
+    @Override
+    public void onMenuOpenEvent(Player player) { }
+
+    @Override
+    public void onMenuRefreshEvent(Player player) { }
+
+    @Override
+    public void onMenuClickEvent(Player player, int slot, ClickType clickType) { }
+
+    @Override
+    public void onMenuCloseEvent(Player player, MenuCloseReason reason) { }
 }

@@ -14,13 +14,12 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import static me.Fupery.ArtMap.Menu.Event.MenuEvent.MenuCloseEvent;
-import static me.Fupery.ArtMap.Menu.Event.MenuEvent.MenuInteractEvent;
-
 public class MenuListener implements Listener {
+
     private final MenuHandler handler;
 
     public MenuListener(MenuHandler handler, JavaPlugin plugin) {
@@ -30,70 +29,89 @@ public class MenuListener implements Listener {
 
     private void fireMenuEvent(MenuEvent event) {
         Player player = event.getPlayer();
-        if (event instanceof MenuInteractEvent) {
-            MenuInteractEvent interactEvent = ((MenuInteractEvent) event);
-            handler.fireClickEvent(player, interactEvent.getSlot(), interactEvent.getClick());
-        } else if (event instanceof MenuCloseEvent) {
-            MenuCloseReason reason = ((MenuCloseEvent) event).getReason();
-            handler.closeMenu(player, reason);
+        if (event instanceof MenuEvent.MenuInteractEvent interactEvent) {
+            // ✅ Pass clicked inventory so we only handle menu clicks
+            handler.fireClickEvent(player,
+                    interactEvent.getSlot(),
+                    interactEvent.getClick(),
+                    interactEvent.getClickedInventory());
+        } else if (event instanceof MenuEvent.MenuCloseEvent closeEvent) {
+            handler.closeMenu(player, closeEvent.getReason());
         }
     }
 
     @EventHandler
-    public void onMenuInteract(final InventoryClickEvent event) {
-        if (!handler.isTrackingPlayer((Player) event.getWhoClicked())) {
+    public void onMenuInteract(InventoryClickEvent event) {
+        Player player = (Player) event.getWhoClicked();
+        if (!handler.isTrackingPlayer(player)) return;
+
+        Inventory top = player.getOpenInventory().getTopInventory();
+
+        // If click is inside the menu (top inventory), always cancel
+        if (event.getClickedInventory() == top) {
+            event.setCancelled(true);
+            fireMenuEvent(new MenuEvent.MenuInteractEvent(player, event.getClickedInventory(), event.getSlot(), event.getClick()));
             return;
         }
-        event.setCancelled(true);
 
-        final Player player = (Player) event.getWhoClicked();
-
-        if (event.getClickedInventory() != player.getOpenInventory().getTopInventory()) {
-            return;
+        // Prevent shift-clicks from moving items into the menu
+        if (event.isShiftClick()) {
+            event.setCancelled(true);
         }
-
-        fireMenuEvent(new MenuInteractEvent(player, event.getInventory(), event.getSlot(), event.getClick()));
     }
 
     @EventHandler
     public void onItemDrag(InventoryDragEvent event) {
-        if (!handler.isTrackingPlayer((Player) event.getWhoClicked())) {
-            return;
+        Player player = (Player) event.getWhoClicked();
+        if (!handler.isTrackingPlayer(player)) return;
+
+        Inventory top = player.getOpenInventory().getTopInventory();
+
+        // If ANY of the dragged slots are in the menu, cancel
+        for (int slot : event.getRawSlots()) {
+            if (slot < top.getSize()) {
+                event.setCancelled(true);
+                return;
+            }
         }
-        event.setResult(Event.Result.DENY);
-        event.setCancelled(true);
     }
 
     @EventHandler
     public void onMenuClose(InventoryCloseEvent event) {
-        Player player = ((Player) event.getPlayer());
-
+        Player player = (Player) event.getPlayer();
         if (handler.isTrackingPlayer(player)) {
-            fireMenuEvent(new MenuCloseEvent(player, event.getInventory(), MenuCloseReason.CLIENT));
+            fireMenuEvent(new MenuEvent.MenuCloseEvent(player, event.getInventory(), MenuCloseReason.CLIENT));
         }
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        if (handler.isTrackingPlayer(event.getPlayer())) {
-            fireMenuEvent(new MenuCloseEvent(event.getPlayer(), MenuCloseReason.QUIT));
+        Player player = event.getPlayer();
+        if (handler.isTrackingPlayer(player)) {
+            fireMenuEvent(new MenuEvent.MenuCloseEvent(player, MenuCloseReason.QUIT));
         }
     }
 
     @EventHandler
     public void onPlayerDeath(PlayerDeathEvent event) {
-        if (handler.isTrackingPlayer(event.getEntity())) {
-            fireMenuEvent(new MenuCloseEvent(event.getEntity(), MenuCloseReason.DEATH));
+        Player player = event.getEntity();
+        if (handler.isTrackingPlayer(player)) {
+            fireMenuEvent(new MenuEvent.MenuCloseEvent(player, MenuCloseReason.DEATH));
             for (ItemStack item : event.getDrops()) {
-                if (ArtistArtworksMenu.isPreviewItem(item)) item.setType(Material.AIR);
+                if (ArtistArtworksMenu.isPreviewItem(item)) {
+                    item.setType(Material.AIR);
+                }
             }
         }
     }
 
     @EventHandler
     public void onPlayerSwapHandItems(PlayerSwapHandItemsEvent event) {
-        if (handler.isTrackingPlayer(event.getPlayer())) {
+        Player player = event.getPlayer();
+        if (handler.isTrackingPlayer(player)) {
+            // Prevent swapping while menu is open
             event.setCancelled(true);
         }
     }
 }
+
