@@ -7,24 +7,20 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import me.Fupery.ArtMap.api.Painting.Pixel;
 
-import java.util.Arrays;
-import java.util.List;
-
-
 public abstract class ArtDye {
     private final String localizedName;
-    private final String englishName;   //Minecraft servers do not like localized names as recipe keys
+    private final String englishName;   // Minecraft servers do not like localized names as recipe keys
     private final ChatColor chatColour;
-    private final List<Material> materials;
+    private final Material material;
 
     /**
      * Durability value of -1 indicates that items of any durability will be accepted
      */
-    protected ArtDye(String localizedName, String englishName, ChatColor chatColor, Material... materials) {
+    protected ArtDye(String localizedName, String englishName, ChatColor chatColor, Material material) {
         this.localizedName = localizedName;
         this.englishName = englishName;
         this.chatColour = chatColor;
-        this.materials = Arrays.asList(materials);
+        this.material = material;
     }
 
     public abstract void apply(Pixel pixel);
@@ -43,25 +39,16 @@ public abstract class ArtDye {
         return englishName.toUpperCase();
     }
 
-
     public ChatColor getDisplayColour() {
         return chatColour;
     }
 
     public Material getMaterial() {
-        return materials.get(0); // default material
-    }
-
-    public List<Material> getMaterials() {
-        return materials;
-    }
-
-    public boolean isValidMaterial(Material mat) {
-        return materials.contains(mat);
+        return material;
     }
 
     public ItemStack toItem() {
-		ItemStack item = new ItemStack(materials.get(0));
+        ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(chatColour + localizedName);
         item.setItemMeta(meta);
