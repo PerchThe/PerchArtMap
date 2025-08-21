@@ -29,16 +29,22 @@ import me.Fupery.ArtMap.Recipe.ArtItem;
 import me.Fupery.ArtMap.Utils.ItemUtils;
 import net.wesjd.anvilgui.AnvilGUI;
 
+import static me.Fupery.ArtMap.Menu.HelpMenu.ArtistArtworksMenu.formatTitle;
+
 public class ArtPieceMenu extends ListMenu implements ChildMenu {
 	private final ArtistArtworksMenu parent;
 	private final Player viewer;
 	private final MapArt artwork;
 
 	public ArtPieceMenu(ArtistArtworksMenu parent, MapArt artwork, Player viewer) {
-		super(String.format(Lang.MenuTitle.MENU_ARTWORK.get(), artwork.getTitle()), 45, 0);
+		super(formatTitle("ArtMap"), 45, 0);
 		this.parent = parent;
 		this.artwork = artwork;
 		this.viewer = viewer;
+	}
+
+	private static String formatTitle(String title) {
+		return ChatColor.DARK_GRAY + "              • " + ChatColor.YELLOW + title + ChatColor.DARK_GRAY + " •";
 	}
 
 	public static boolean isPreviewItem(ItemStack item) {
@@ -81,7 +87,7 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 
 		// Slot 0: Back or Close button
 		if (this.parent != null) {
-			buttons[0] = new Button(Material.RED_STAINED_GLASS_PANE, ChatColor.GRAY.toString() + ("«") + (" ") + ChatColor.RED.toString() + ("Previous Page")) {
+			buttons[0] = new Button(Material.RED_STAINED_GLASS_PANE, ChatColor.DARK_GRAY.toString() + ("« ") + ChatColor.RED.toString() + ("Previous Page")) {
 				@Override
 				public void onClick(Player player, ClickType clickType) {
 					SoundCompat.UI_BUTTON_CLICK.play(player);

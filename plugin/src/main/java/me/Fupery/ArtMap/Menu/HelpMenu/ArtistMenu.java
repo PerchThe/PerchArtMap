@@ -30,18 +30,25 @@ import me.Fupery.ArtMap.Menu.API.SoundCompat;
 import me.Fupery.ArtMap.Menu.Button.Button;
 import me.Fupery.ArtMap.Menu.Handler.CacheableMenu;
 
+import static me.Fupery.ArtMap.Menu.HelpMenu.ArtistArtworksMenu.formatTitle;
+
 public class ArtistMenu extends ListMenu implements ChildMenu {
 
 	private final Player viewer;
 	private static boolean haveWarnedUser = false;
 
 	// Pane slots from your config
-	private static final int[] WSGP_SLOTS = {5,50,48,3,0,8,45,53};
+	private static final int[] WSGP_SLOTS = {4,5,50,48,3,0,8,49,45,53};
 	private static final int[] GSGP_SLOTS = {9,10,16,17,36,37,43,44,1,2,6,7,46,47,51,52};
 
 	public ArtistMenu(Player viewer) {
-		super(ChatColor.BLUE + Lang.MenuTitle.MENU_ARTIST.get(), ArtMap.instance().getMenuHandler().MENU.HELP, 0);
+		super(formatTitle("ArtMap"), 0);
+
 		this.viewer = viewer;
+	}
+
+	private static String formatTitle(String title) {
+		return ChatColor.DARK_GRAY + "              • " + ChatColor.YELLOW + title + ChatColor.DARK_GRAY + " •";
 	}
 
 	@Override
@@ -160,14 +167,15 @@ public class ArtistMenu extends ListMenu implements ChildMenu {
 			occupied[slot] = true;
 		}
 
-		// 3️⃣ Back button at slot 0
+		// --- Back button at slot 0 ---
 		if (page < 1) {
-			if (this.parent.isPresent()) {
-				String[] back = { ChatColor.GRAY + "« " + ChatColor.RED + "Previous Page" };
-				buttons[0] = new ArtistMenuButton(this.parent.get(), Material.RED_STAINED_GLASS_PANE, back);
-			} else {
-				buttons[0] = new CloseButton();
-			}
+			buttons[0] = new Button(Material.RED_STAINED_GLASS_PANE, new String[]{ ChatColor.DARK_GRAY + "« " + ChatColor.RED + "Previous Page" }) {
+				@Override
+				public void onClick(Player player, ClickType clickType) {
+					SoundCompat.UI_BUTTON_CLICK.play(player);
+					player.performCommand("artmapmenu"); // Run the command
+				}
+			};
 		} else {
 			buttons[0] = new PageButton(false);
 			buttons[0].setAmount(page); // show current page

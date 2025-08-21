@@ -37,22 +37,19 @@ public class ArtistArtworksMenu extends ListMenu implements ChildMenu {
     private final boolean adminViewing;
 
     // Decorative pane slots matching ArtistMenu
-    private static final int[] WSGP_SLOTS = {5,50,48,3,0,8,45,53};
+    private static final int[] WSGP_SLOTS = {4,5,50,48,3,0,49,8,45,53};
     private static final int[] GSGP_SLOTS = {9,10,16,17,36,37,43,44,1,2,6,7,46,47,51,52};
 
     public ArtistArtworksMenu(ArtistMenu parent, UUID artist, String artistName, boolean adminViewing, int page) {
-        super(formatTitle(artistName), page);
+        super(formatTitle("ArtMap"), page);
         this.parent = parent;
         this.artist = artist;
         this.artistName = artistName;
         this.adminViewing = adminViewing;
     }
 
-    private static String formatTitle(String artistName) {
-        String titleTemplate = ChatColor.DARK_BLUE + Lang.MenuTitle.MENU_ARTWORKS.get();
-        String title = String.format(titleTemplate, artistName);
-        if (title.length() <= 32) return title;
-        return (artistName.length() <= 30) ? ChatColor.DARK_BLUE + artistName : ChatColor.DARK_BLUE + artistName.substring(0, 29);
+    static String formatTitle(String title) {
+        return ChatColor.DARK_GRAY + "              • " + ChatColor.YELLOW + title + ChatColor.DARK_GRAY + " •";
     }
 
     public static boolean isPreviewItem(ItemStack item) {
@@ -157,7 +154,7 @@ public class ArtistArtworksMenu extends ListMenu implements ChildMenu {
         // Back button at slot 0
         if (page < 1) {
             if (this.parent != null) {
-                String[] back = { ChatColor.GRAY + "« " + ChatColor.RED + "Previous Menu" };
+                String[] back = { ChatColor.DARK_GRAY + "« " + ChatColor.RED + "Previous Menu" };
                 buttons[0] = new Button(Material.RED_STAINED_GLASS_PANE, back) {
                     @Override
                     public void onClick(Player player, ClickType clickType) {

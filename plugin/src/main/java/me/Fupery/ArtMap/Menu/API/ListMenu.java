@@ -161,7 +161,7 @@ public abstract class ListMenu extends CacheableMenu {
         boolean forward;
 
         public PageButton(boolean forward) {
-			super(forward ? Material.GREEN_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE, forward ? ChatColor.GRAY.toString() + ("»") + ("") + ChatColor.GREEN.toString() + ("Next Page") : ChatColor.GRAY.toString() + ("«") + (" ") + ChatColor.RED.toString() + ("Previous Page"));
+			super(forward ? Material.LIME_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE, forward ? ChatColor.DARK_GRAY.toString() + ("» ") + ChatColor.GREEN.toString() + ("Next Page") : ChatColor.GRAY.toString() + ("«") + (" ") + ChatColor.RED.toString() + ("Previous Page"));
             this.forward = forward;
         }
 
