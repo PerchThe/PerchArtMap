@@ -35,7 +35,7 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 	private final MapArt artwork;
 
 	public ArtPieceMenu(ArtistArtworksMenu parent, MapArt artwork, Player viewer) {
-		super(String.format(Lang.MenuTitle.MENU_ARTWORK.get(), artwork.getTitle()), 0);
+		super(String.format(Lang.MenuTitle.MENU_ARTWORK.get(), artwork.getTitle()), 45, 0);
 		this.parent = parent;
 		this.artwork = artwork;
 		this.viewer = viewer;
@@ -77,7 +77,7 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 
 	@Override
 	public Future<Button[]> getButtons() {
-		Button[] buttons = new Button[54];
+		Button[] buttons = new Button[45];
 
 		// Slot 0: Back or Close button
 		if (this.parent != null) {
@@ -101,21 +101,21 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 		// Place artwork buttons at slots 30, 31, 32
 		try {
 			List<Button> listItems = getListItems().get();
-			if (listItems.size() > 0) buttons[30] = listItems.get(0);
-			if (listItems.size() > 1) buttons[31] = listItems.get(1);
-			if (listItems.size() > 2) buttons[32] = listItems.get(2);
+			if (listItems.size() > 0) buttons[21] = listItems.get(0);
+			if (listItems.size() > 1) buttons[22] = listItems.get(1);
+			if (listItems.size() > 2) buttons[23] = listItems.get(2);
 		} catch (Exception e) {
 			ArtMap.instance().getLogger().log(Level.SEVERE, "Error creating menu buttons!", e);
 		}
 
 		// White stained glass slots
-		int[] whiteSlots = {5, 50, 48, 3, 8, 45, 53};
+		int[] whiteSlots = {5, 41, 39, 3, 36, 8, 36, 44};
 		for (int slot : whiteSlots) {
 			buttons[slot] = new DecorativeButton(Material.WHITE_STAINED_GLASS_PANE);
 		}
 
 		// Orange stained glass slots
-		int[] orangeSlots = {9, 10, 16, 17, 36, 37, 43, 44, 1, 2, 6, 7, 46, 47, 51, 52};
+		int[] orangeSlots = {4 , 9, 10, 16, 17, 27, 28, 34, 35, 43, 1, 2, 6, 7, 37, 38, 40, 42, 43};
 		for (int slot : orangeSlots) {
 			buttons[slot] = new DecorativeButton(Material.ORANGE_STAINED_GLASS_PANE);
 		}

@@ -37,6 +37,13 @@ public abstract class ListMenu extends CacheableMenu {
         this.cachedButtons = null;
     }
 
+    // NEW: allows custom size (e.g., 45 slots)
+    protected ListMenu(String heading, int size, int page) {
+        super(heading, new MenuType(size));
+        this.page = page;
+        this.cachedButtons = null;
+    }
+
     protected ListMenu(String heading, MenuFactory parent, int page) {
         super(heading, new MenuType(54)); // force full 6-row chest
         this.page = page;
