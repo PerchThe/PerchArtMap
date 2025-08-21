@@ -202,7 +202,7 @@ public class CommandHandler implements CommandExecutor {
 		} else {
 			// No arguments = open DeluxeMenus menu instead of default help
 			if (sender instanceof Player player) {
-                Bukkit.dispatchCommand(player, "dm open artmapmenu");
+                Bukkit.dispatchCommand(player, "/deluxemenus open artmapmenu");
 			} else {
 				// Console still sees normal help
 				Lang.Array.CONSOLE_HELP.send(sender);
