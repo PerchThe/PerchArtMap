@@ -2,8 +2,7 @@ package me.Fupery.ArtMap.Menu.HelpMenu;
 
 import java.sql.SQLException;
 import java.util.*;
-import java.util.concurrent.Future;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.*;
 import java.util.logging.Level;
 
 import org.bukkit.ChatColor;
@@ -21,6 +20,8 @@ import me.Fupery.ArtMap.Menu.API.ChildMenu;
 import me.Fupery.ArtMap.Menu.API.ListMenu;
 import me.Fupery.ArtMap.Menu.API.SoundCompat;
 import me.Fupery.ArtMap.Menu.Button.Button;
+import me.Fupery.ArtMap.Menu.Button.CloseButton;
+import me.Fupery.ArtMap.Menu.Button.ArtistMenuButton;
 import me.Fupery.ArtMap.Menu.Event.MenuCloseReason;
 import me.Fupery.ArtMap.Menu.Handler.CacheableMenu;
 import me.Fupery.ArtMap.Preview.ArtPreview;
@@ -29,12 +30,12 @@ import me.Fupery.ArtMap.Utils.ItemUtils;
 import net.wesjd.anvilgui.AnvilGUI;
 
 public class ArtPieceMenu extends ListMenu implements ChildMenu {
-	private ArtistArtworksMenu parent;
-	private Player viewer;
-	private MapArt artwork;
+	private final ArtistArtworksMenu parent;
+	private final Player viewer;
+	private final MapArt artwork;
 
 	public ArtPieceMenu(ArtistArtworksMenu parent, MapArt artwork, Player viewer) {
-		super(String.format(Lang.MenuTitle.MENU_ARTWORK.get(), artwork.getTitle()),0);
+		super(String.format(Lang.MenuTitle.MENU_ARTWORK.get(), artwork.getTitle()), 0);
 		this.parent = parent;
 		this.artwork = artwork;
 		this.viewer = viewer;
@@ -52,16 +53,16 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 
 	@Override
 	public void onMenuCloseEvent(Player viewer, MenuCloseReason reason) {
-		if (reason == MenuCloseReason.SPECIAL)
-			return;
+		if (reason == MenuCloseReason.SPECIAL) return;
 		ItemStack offHand = viewer.getInventory().getItemInOffHand();
-		if (isPreviewItem(offHand))
+		if (isPreviewItem(offHand)) {
 			viewer.getInventory().setItemInOffHand(new ItemStack(Material.AIR));
+		}
 	}
 
 	@Override
 	protected Future<List<Button>> getListItems() {
-		FutureTask<List<Button>> task = new FutureTask<> (()->{
+		FutureTask<List<Button>> task = new FutureTask<>(() -> {
 			List<Button> buttons = new ArrayList<>();
 			buttons.add(new PreviewButton(this, this.artwork, viewer));
 			if (this.viewer.hasPermission("artmap.admin") || this.artwork.getArtist().equals(this.viewer.getUniqueId())) {
@@ -74,8 +75,69 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 		return task;
 	}
 
-	private static class PreviewButton extends Button {
+	@Override
+	public Future<Button[]> getButtons() {
+		Button[] buttons = new Button[54];
 
+		// Slot 0: Back or Close button
+		if (this.parent != null) {
+			buttons[0] = new Button(Material.RED_STAINED_GLASS_PANE, ChatColor.GRAY.toString() + ("«") + (" ") + ChatColor.RED.toString() + ("Previous Page")) {
+				@Override
+				public void onClick(Player player, ClickType clickType) {
+					SoundCompat.UI_BUTTON_CLICK.play(player);
+					ArtMap.instance().getMenuHandler().openMenu(player, parent);
+				}
+			};
+		} else {
+			buttons[0] = new Button(Material.RED_STAINED_GLASS_PANE, ChatColor.RED + "Close") {
+				@Override
+				public void onClick(Player player, ClickType clickType) {
+					SoundCompat.UI_BUTTON_CLICK.play(player);
+					ArtMap.instance().getMenuHandler().closeMenu(player, MenuCloseReason.DONE);
+				}
+			};
+		}
+
+		// Place artwork buttons at slots 30, 31, 32
+		try {
+			List<Button> listItems = getListItems().get();
+			if (listItems.size() > 0) buttons[30] = listItems.get(0);
+			if (listItems.size() > 1) buttons[31] = listItems.get(1);
+			if (listItems.size() > 2) buttons[32] = listItems.get(2);
+		} catch (Exception e) {
+			ArtMap.instance().getLogger().log(Level.SEVERE, "Error creating menu buttons!", e);
+		}
+
+		// White stained glass slots
+		int[] whiteSlots = {5, 50, 48, 3, 8, 45, 53};
+		for (int slot : whiteSlots) {
+			buttons[slot] = new DecorativeButton(Material.WHITE_STAINED_GLASS_PANE);
+		}
+
+		// Orange stained glass slots
+		int[] orangeSlots = {9, 10, 16, 17, 36, 37, 43, 44, 1, 2, 6, 7, 46, 47, 51, 52};
+		for (int slot : orangeSlots) {
+			buttons[slot] = new DecorativeButton(Material.ORANGE_STAINED_GLASS_PANE);
+		}
+
+		return CompletableFuture.completedFuture(buttons);
+	}
+
+
+
+	private static class DecorativeButton extends Button {
+		private DecorativeButton(Material mat) {
+			super(mat, " ");
+		}
+		@Override
+		public void onClick(Player player, ClickType clickType) {
+			// No action
+		}
+	}
+
+	// ================= BUTTONS =================
+
+	private static class PreviewButton extends Button {
 		private final MapArt artwork;
 		private final ArtPieceMenu artworkMenu;
 
@@ -86,7 +148,7 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 			List<String> lore = meta.getLore();
 			lore.add(HelpMenu.CLICK);
 			if (player.hasPermission("artmap.admin")) {
-				lore.add(lore.size(), ChatColor.GOLD + Lang.ADMIN_RECIPE.get());
+				lore.add(ChatColor.GOLD + Lang.ADMIN_RECIPE.get());
 			} else if (artwork.getArtistPlayer().equals(player)) {
 				lore.add(ChatColor.GOLD + Lang.RECIPE_PLAYER_MAP_COPY.get());
 			}
@@ -98,7 +160,6 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 
 		@Override
 		public void onClick(Player player, ClickType clickType) {
-
 			if (clickType == ClickType.LEFT) {
 				ItemStack offHand = player.getInventory().getItemInOffHand();
 				if (offHand.getType() == Material.AIR || isPreviewItem(offHand)) {
@@ -114,9 +175,7 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 					ArtMap.instance().getScheduler().SYNC.run(() -> ItemUtils.giveItem(player, artwork.getMapItem()));
 				} else if (artwork.getArtistPlayer().equals(player)) {
 					if (player.getInventory().contains(Material.MAP)) {
-						// remove a map from the player
-						HashMap<Integer, ? extends ItemStack> maps = player.getInventory().all(Material.MAP);
-						ItemStack map = maps.entrySet().iterator().next().getValue();
+						ItemStack map = player.getInventory().all(Material.MAP).values().iterator().next();
 						map.setAmount(map.getAmount() - 1);
 						ArtMap.instance().getScheduler().SYNC.run(() -> ItemUtils.giveItem(player, artwork.getMapItem()));
 					} else {
@@ -130,7 +189,6 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 	}
 
 	private static class DeleteButton extends Button {
-
 		private final MapArt artwork;
 		private final ArtistArtworksMenu parent;
 
@@ -138,9 +196,7 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 			super(Material.REDSTONE);
 			ItemMeta meta = new ItemStack(Material.REDSTONE).getItemMeta();
 			meta.setDisplayName(HelpMenu.DELETE_NAME);
-			List<String> lore = new ArrayList<>();
-			lore.add(HelpMenu.DELETE_TEXT);
-			meta.setLore(lore);
+			meta.setLore(Collections.singletonList(HelpMenu.DELETE_TEXT));
 			setItemMeta(meta);
 			this.artwork = artwork;
 			this.parent = parent;
@@ -148,30 +204,25 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 
 		@Override
 		public void onClick(Player player, ClickType clickType) {
-
 			if (clickType == ClickType.LEFT) {
 				ArtMap.instance().getMenuHandler().closeMenu(player, MenuCloseReason.DONE);
-
-				ArtMap.instance().getScheduler().SYNC.run(() -> {
-					ArtMap.instance().getMenuHandler().openMenu(player,
-							new DeleteConfirmationMenu(this.parent, this.artwork, false));
-				});
+				ArtMap.instance().getScheduler().SYNC.run(() ->
+						ArtMap.instance().getMenuHandler().openMenu(player,
+								new DeleteConfirmationMenu(this.parent, this.artwork, false))
+				);
 			}
 		}
 	}
 
 	private static class RenameButton extends Button {
-
 		private final MapArt artwork;
 		private final ArtistArtworksMenu artworkMenu;
 
 		private RenameButton(ArtistArtworksMenu menu, MapArt artwork) {
 			super(Material.WRITABLE_BOOK);
-			ItemMeta meta = new ItemStack(Material.REDSTONE).getItemMeta();
+			ItemMeta meta = new ItemStack(Material.WRITABLE_BOOK).getItemMeta();
 			meta.setDisplayName(HelpMenu.RENAME_NAME);
-			List<String> lore = new ArrayList<>();
-			lore.add(HelpMenu.RENAME_TEXT);
-			meta.setLore(lore);
+			meta.setLore(Collections.singletonList(HelpMenu.RENAME_TEXT));
 			setItemMeta(meta);
 			this.artwork = artwork;
 			this.artworkMenu = menu;
@@ -179,34 +230,31 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 
 		@Override
 		public void onClick(Player player, ClickType clickType) {
-
 			if (clickType == ClickType.LEFT) {
 				ArtMap.instance().getMenuHandler().closeMenu(player, MenuCloseReason.DONE);
 
 				if (this.artwork.getArtist().equals(player.getUniqueId()) || player.hasPermission("artmap.admin")) {
-					AnvilGUI.Builder gui = new AnvilGUI.Builder();
-					gui.plugin(ArtMap.instance()).text(Lang.TITLE_QUESTION.get()).onClick((slot, snapshot) -> {
-						//ignore anything that isnt the output slot
-						if(slot != AnvilGUI.Slot.OUTPUT) {
-							return Collections.emptyList();
-						}
-						ArtMap.instance().getScheduler().SYNC.run(() -> {
-							try {
-								ArtMap.instance().getArtDatabase().renameArtwork(this.artwork, snapshot.getText());
-								player.sendMessage(String.format(Lang.RENAMED.get(), this.artwork.getTitle()));
-								ArtMap.instance().getMenuHandler().openMenu(player, this.artworkMenu.getParent(player));
-							} catch (SQLException | NoSuchFieldException | IllegalAccessException e) {
-								ArtMap.instance().getLogger().log(Level.SEVERE, "Rename Artwork Failure!", e);
-								player.sendMessage("Error Renaming Artwork check logs.");
-								return;
-							}
-						});
-						return Collections.singletonList(AnvilGUI.ResponseAction.close());
-					});
-					gui.open(player);
+					new AnvilGUI.Builder()
+							.plugin(ArtMap.instance())
+							.text(Lang.TITLE_QUESTION.get())
+							.onClick((slot, snapshot) -> {
+								if (slot != AnvilGUI.Slot.OUTPUT) return Collections.emptyList();
+
+								ArtMap.instance().getScheduler().SYNC.run(() -> {
+									try {
+										ArtMap.instance().getArtDatabase().renameArtwork(this.artwork, snapshot.getText());
+										player.sendMessage(String.format(Lang.RENAMED.get(), this.artwork.getTitle()));
+										ArtMap.instance().getMenuHandler().openMenu(player, this.artworkMenu.getParent(player));
+									} catch (SQLException | NoSuchFieldException | IllegalAccessException e) {
+										ArtMap.instance().getLogger().log(Level.SEVERE, "Rename Artwork Failure!", e);
+										player.sendMessage("Error Renaming Artwork check logs.");
+									}
+								});
+								return Collections.singletonList(AnvilGUI.ResponseAction.close());
+							})
+							.open(player);
 				} else {
-					player.sendMessage(Lang.NO_PERM.get() + " " + this.artwork.getArtist().equals(player.getUniqueId())
-							+ " " + player.hasPermission("artmap.admin"));
+					player.sendMessage(Lang.NO_PERM.get());
 				}
 			}
 		}
