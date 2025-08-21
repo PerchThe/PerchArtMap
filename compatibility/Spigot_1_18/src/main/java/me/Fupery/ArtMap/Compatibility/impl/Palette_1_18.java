@@ -30,7 +30,7 @@ public class Palette_1_18 implements Palette {
 			STONE 				= new BasicDye(Lang.DYE_STONE.get(), "STONE", 11, ChatColor.DARK_GRAY, Material.GHAST_TEAR), 
 			WATER 				= new BasicDye(Lang.DYE_WATER.get(), "WATER", 12, ChatColor.DARK_BLUE, Material.LAPIS_BLOCK), 
 	        DARK_WOOD			= new BasicDye(Lang.DYE_DARK_WOOD.get(), "DARK_WOOD", 13, ChatColor.GREEN, Material.DARK_OAK_LOG),															
-			WHITE 				= new BasicDye(Lang.DYE_WHITE.get(), "WHITE", 14, ChatColor.WHITE, Material.WHITE_DYE),
+			WHITE 				= new BasicDye(Lang.DYE_WHITE.get(), "WHITE", 14, ChatColor.WHITE, Material.WHITE_DYE, Material.BONE_MEAL),
 	        ORANGE 				= new BasicDye(Lang.DYE_ORANGE.get(), "ORANGE", 15, ChatColor.GOLD, Material.ORANGE_DYE),
 	        MAGENTA 			= new BasicDye(Lang.DYE_MAGENTA.get(), "MAGENTA", 16, ChatColor.LIGHT_PURPLE, Material.MAGENTA_DYE),
 	        LIGHT_BLUE 			= new BasicDye(Lang.DYE_LIGHT_BLUE.get(), "LIGHT_BLUE", 17, ChatColor.BLUE, Material.LIGHT_BLUE_DYE),
@@ -42,10 +42,10 @@ public class Palette_1_18 implements Palette {
 	        CYAN 				= new BasicDye(Lang.DYE_CYAN.get(), "CYAN", 23, ChatColor.DARK_AQUA, Material.CYAN_DYE),
 	        PURPLE 				= new BasicDye(Lang.DYE_PURPLE.get(), "PURPLE", 24, ChatColor.DARK_PURPLE, Material.PURPLE_DYE),
 	        BLUE 				= new BasicDye(Lang.DYE_BLUE.get(), "BLUE", 25, ChatColor.BLUE, Material.BLUE_DYE),
-	        BROWN 				= new BasicDye(Lang.DYE_BROWN.get(), "BROWN", 26, ChatColor.DARK_RED, Material.BROWN_DYE),
+	        BROWN 				= new BasicDye(Lang.DYE_BROWN.get(), "BROWN", 26, ChatColor.DARK_RED, Material.BROWN_DYE, Material.COCOA_BEANS),
 	        GREEN 				= new BasicDye(Lang.DYE_GREEN.get(), "GREEN", 27, ChatColor.DARK_GREEN, Material.GREEN_DYE),
 			BRICK				= new BasicDye(Lang.DYE_BRICK.get(), "BRICK", 28, ChatColor.RED, Material.BRICK), 
-	        BLACK 				= new BasicDye(Lang.DYE_BLACK.get(), "BLACK", 29, ChatColor.DARK_GRAY, Material.BLACK_DYE),
+	        BLACK 				= new BasicDye(Lang.DYE_BLACK.get(), "BLACK", 29, ChatColor.DARK_GRAY, Material.BLACK_DYE, Material.INK_SAC),
 			GOLD 				= new BasicDye(Lang.DYE_GOLD.get(), "GOLD", 30, ChatColor.GOLD, Material.GOLD_NUGGET),
 			AQUA 				= new BasicDye(Lang.DYE_AQUA.get(), "AQUA", 31, ChatColor.AQUA, Material.PRISMARINE_CRYSTALS),
 			LAPIS 				= new BasicDye(Lang.DYE_LAPIS.get(), "LAPIS", 32, ChatColor.BLUE, Material.LAPIS_LAZULI),
@@ -99,7 +99,7 @@ public class Palette_1_18 implements Palette {
 	public ArtDye getDye(ItemStack item) {
 		for (ArtDye[] dyeList : new ArtDye[][] { dyes, tools }) {
 			for (ArtDye dye : dyeList) {
-				if (item.getType() == dye.getMaterial()) {
+				if (dye.getMaterials().contains(item.getType())) {
 					return dye;
 				}
 			}
@@ -110,7 +110,7 @@ public class Palette_1_18 implements Palette {
 	@Override
 	public ArtDye[] getDyes(DyeType dyeType) {
 		if (dyeType == DyeType.DYE)
-			return Arrays.copyOf(dyes, dyes.length);
+			return Arrays.copyOf(dyes,dyes.length);
 		else if (dyeType == DyeType.TOOL)
 			return Arrays.copyOf(tools, tools.length);
 		else if (dyeType == DyeType.ALL)
@@ -121,9 +121,9 @@ public class Palette_1_18 implements Palette {
 
 	@Override
 	public ArtDye getDye(byte colour) {
-		for (ArtDye dye : dyes) {
-			byte base = ((BasicDye) dye).getColour();
-			if (colour >= (base - 1) && colour <= (base + 2)) {
+		for(ArtDye dye : dyes) {
+			byte base = ((BasicDye)dye).getColour();
+			if(colour>=(base-1) && colour<=(base+2)) {
 				return dye;
 			}
 		}
@@ -143,4 +143,5 @@ public class Palette_1_18 implements Palette {
 	public ArtDye getDefaultColour() {
 		return WHITE;
 	}
+
 }
