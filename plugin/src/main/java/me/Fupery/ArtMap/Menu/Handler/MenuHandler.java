@@ -1,6 +1,7 @@
 package me.Fupery.ArtMap.Menu.Handler;
 
 import me.Fupery.ArtMap.Menu.API.ChildMenu;
+import me.Fupery.ArtMap.Menu.Button.Button;
 import me.Fupery.ArtMap.Menu.Event.MenuCloseReason;
 import me.Fupery.ArtMap.Menu.Event.MenuFactory;
 import me.Fupery.ArtMap.Menu.Event.MenuListener;
@@ -44,12 +45,9 @@ public final class MenuHandler {
     public boolean isTrackingPlayer(Player player) {
         InventoryView view = player.getOpenInventory();
         if (view == null) return false;
-
         String title = view.getTitle();
         if (title == null) return false;
-
-        String invTitle = showColorCodes(title).toLowerCase();
-        return invTitle.startsWith(menuKey);
+        return showColorCodes(title).toLowerCase().startsWith(menuKey);
     }
 
     public void openMenu(Player viewer, CacheableMenu menu) {
@@ -67,7 +65,10 @@ public final class MenuHandler {
 
         CacheableMenu menu = openMenus.get(viewer.getUniqueId());
         if (menu != null) {
-            menu.click(viewer, slot, click, clickedInventory);
+            // Prevent players from taking items from the menu
+            if (clickedInventory.equals(viewer.getOpenInventory().getTopInventory())) {
+                menu.click(viewer, slot, click, clickedInventory);
+            }
         }
     }
 
@@ -77,6 +78,34 @@ public final class MenuHandler {
         CacheableMenu menu = openMenus.get(viewer.getUniqueId());
         if (menu != null) {
             menu.refresh(viewer);
+        }
+    }
+
+    public boolean isButtonSlot(Player player, int slot) {
+        CacheableMenu menu = openMenus.get(player.getUniqueId());
+        if (menu == null) return false;
+
+        Inventory inv = player.getOpenInventory().getTopInventory();
+        if (inv == null) return false;
+
+        // Check if the menu has a button at this slot
+        Button button = menu.getButton(slot); // Assuming CacheableMenu has getButton(slot)
+        return button != null;
+    }
+
+    /**
+     * Refreshes the given button slot in the player's open menu to its intended state.
+     */
+    public void refreshButtonSlot(Player player, int slot) {
+        CacheableMenu menu = openMenus.get(player.getUniqueId());
+        if (menu == null) return;
+
+        Inventory inv = player.getOpenInventory().getTopInventory();
+        if (inv == null) return;
+
+        Button button = menu.getButton(slot);
+        if (button != null) {
+            inv.setItem(slot, button.getItem()); // Reset the slot to the intended item
         }
     }
 
@@ -128,5 +157,6 @@ public final class MenuHandler {
         });
     }
 }
+
 
 

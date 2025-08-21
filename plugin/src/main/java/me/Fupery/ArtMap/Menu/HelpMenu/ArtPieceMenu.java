@@ -115,13 +115,13 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 		}
 
 		// White stained glass slots
-		int[] whiteSlots = {5, 41, 39, 3, 36, 8, 36, 44};
+		int[] whiteSlots = {5, 4, 41, 39, 40, 3, 36, 8, 36, 44};
 		for (int slot : whiteSlots) {
 			buttons[slot] = new DecorativeButton(Material.WHITE_STAINED_GLASS_PANE);
 		}
 
 		// Orange stained glass slots
-		int[] orangeSlots = {4 , 9, 10, 16, 17, 27, 28, 34, 35, 43, 1, 2, 6, 7, 37, 38, 40, 42, 43};
+		int[] orangeSlots = {9, 10, 16, 17, 27, 28, 34, 35, 43, 1, 2, 6, 7, 37, 38, 42, 43};
 		for (int slot : orangeSlots) {
 			buttons[slot] = new DecorativeButton(Material.ORANGE_STAINED_GLASS_PANE);
 		}

@@ -9,6 +9,7 @@ import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -29,12 +30,14 @@ public class MenuListener implements Listener {
 
     private void fireMenuEvent(MenuEvent event) {
         Player player = event.getPlayer();
+
         if (event instanceof MenuEvent.MenuInteractEvent interactEvent) {
-            // ✅ Pass clicked inventory so we only handle menu clicks
-            handler.fireClickEvent(player,
+            handler.fireClickEvent(
+                    player,
                     interactEvent.getSlot(),
                     interactEvent.getClick(),
-                    interactEvent.getClickedInventory());
+                    interactEvent.getInventory()
+            );
         } else if (event instanceof MenuEvent.MenuCloseEvent closeEvent) {
             handler.closeMenu(player, closeEvent.getReason());
         }
@@ -46,17 +49,26 @@ public class MenuListener implements Listener {
         if (!handler.isTrackingPlayer(player)) return;
 
         Inventory top = player.getOpenInventory().getTopInventory();
+        Inventory clicked = event.getClickedInventory();
 
-        // If click is inside the menu (top inventory), always cancel
-        if (event.getClickedInventory() == top) {
+        // Cancel all top-inventory interactions (menu itself)
+        if (clicked != null && clicked.equals(top)) {
             event.setCancelled(true);
-            fireMenuEvent(new MenuEvent.MenuInteractEvent(player, event.getClickedInventory(), event.getSlot(), event.getClick()));
-            return;
+
+            int slot = event.getSlot();
+            if (handler.isButtonSlot(player, slot)) {
+                handler.refreshButtonSlot(player, slot); // Reset button
+            }
+
+            fireMenuEvent(new MenuEvent.MenuInteractEvent(player, clicked, slot, event.getClick()));
         }
 
-        // Prevent shift-clicks from moving items into the menu
-        if (event.isShiftClick()) {
-            event.setCancelled(true);
+        // Cancel shift-click from bottom inventory into menu
+        if (clicked != null && !clicked.equals(top)) {
+            ClickType type = event.getClick();
+            if (type == ClickType.SHIFT_LEFT || type == ClickType.SHIFT_RIGHT) {
+                event.setCancelled(true);
+            }
         }
     }
 
@@ -66,13 +78,9 @@ public class MenuListener implements Listener {
         if (!handler.isTrackingPlayer(player)) return;
 
         Inventory top = player.getOpenInventory().getTopInventory();
-
-        // If ANY of the dragged slots are in the menu, cancel
-        for (int slot : event.getRawSlots()) {
-            if (slot < top.getSize()) {
-                event.setCancelled(true);
-                return;
-            }
+        if (event.getInventory().equals(top)) {
+            event.setResult(Event.Result.DENY);
+            event.setCancelled(true);
         }
     }
 
@@ -97,8 +105,10 @@ public class MenuListener implements Listener {
         Player player = event.getEntity();
         if (handler.isTrackingPlayer(player)) {
             fireMenuEvent(new MenuEvent.MenuCloseEvent(player, MenuCloseReason.DEATH));
+
+            // Remove preview items only
             for (ItemStack item : event.getDrops()) {
-                if (ArtistArtworksMenu.isPreviewItem(item)) {
+                if (item != null && ArtistArtworksMenu.isPreviewItem(item)) {
                     item.setType(Material.AIR);
                 }
             }
@@ -109,9 +119,11 @@ public class MenuListener implements Listener {
     public void onPlayerSwapHandItems(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
         if (handler.isTrackingPlayer(player)) {
-            // Prevent swapping while menu is open
-            event.setCancelled(true);
+            event.setCancelled(true); // Prevent swapping while menu is open
         }
     }
 }
+
+
+
 
