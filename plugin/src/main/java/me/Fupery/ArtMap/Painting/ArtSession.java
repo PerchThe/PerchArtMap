@@ -11,7 +11,10 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
+import com.earth2me.essentials.Essentials;
+import com.earth2me.essentials.User;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -210,9 +213,11 @@ public class ArtSession implements IArtSession {
     }
 
     public void end(Player player) throws SQLException, IOException {
+        User user = Essentials.getPlugin(Essentials.class).getUser(player.getUniqueId());
+        Location location = user.getLastLocation();
         try {
-            //player.leaveVehicle();
 			player.teleport(player.getLocation().add(0, 0.25, 0 ));
+            user.setLastLocation(location);
             removeKit(player);
             easel.removeUser();
             canvas.stop();
