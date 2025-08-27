@@ -3,6 +3,7 @@ package me.Fupery.ArtMap.Listeners;
 import java.sql.SQLException;
 import java.util.logging.Level;
 
+import me.Fupery.ArtMap.Recipe.ArtItem;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -24,6 +25,9 @@ class PlayerCraftListener implements RegisteredListener {
 
     @EventHandler
     public void onPlayerCraftEvent(CraftItemEvent event) {
+        if(!ArtItem.isArtwork(event.getCurrentItem())) {
+            return;
+        }
         ItemStack result = event.getCurrentItem();
 
         // Tuinity fork sends nulls sometimes so handle it.
@@ -62,6 +66,9 @@ class PlayerCraftListener implements RegisteredListener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
+        if(!ArtItem.isArtwork(event.getCurrentItem())) {
+            return;
+        }
         // Tuinity fork sometimes throws a null even down the pipe
         if (event == null) {
             return;
