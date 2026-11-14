@@ -7,6 +7,11 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.map.MapPalette;
+
+// Required for sending messages to the Action Bar
+import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.TextComponent;
 
 import me.Fupery.ArtMap.ArtMap;
 import me.Fupery.ArtMap.api.Config.Lang;
@@ -26,50 +31,60 @@ public class Dropper extends Brush {
 
     @Override
     public List<CachedPixel> paint(BrushAction action, ItemStack brush, long strokeTime) {
-        if (action == BrushAction.LEFT_CLICK) {
+        byte[] pixel = getCurrentPixel();
+        if (pixel == null) return dirtyPixels;
+
+        if (action == BrushAction.LEFT_CLICK || this.dye == null) {
             clean();
-            byte[] pixel = getCurrentPixel();
-            if (pixel != null) {
-                dye = getPixelAt(pixel[0], pixel[1]).getColour();
-                ArtDye artdye =  ArtMap.instance().getDyePalette().getDye(dye);
-                Bukkit.getScheduler().runTask(ArtMap.instance(), ()->{
-                    this.player.sendMessage(Lang.ITEM_SPONGE_MESSAGE.get() + ": " + artdye.name() + " :: " + artdye.getMaterial().name() + " :: " + dye);
-                });
-            }
-        } else {
-            if (dye == null) {
+            this.dye = getPixelAt(pixel[0], pixel[1]).getColour();
+            ArtDye artdye = ArtMap.instance().getDyePalette().getDye(this.dye);
+
+            Bukkit.getScheduler().runTask(ArtMap.instance(), () -> {
+                if (artdye != null) {
+                    try {
+                        java.awt.Color awtColor = MapPalette.getColor(this.dye);
+                        String hexCode = String.format("#%02x%02x%02x", awtColor.getRed(), awtColor.getGreen(), awtColor.getBlue());
+                        net.md_5.bungee.api.ChatColor hexChatColor = net.md_5.bungee.api.ChatColor.of(awtColor);
+
+                        String message = Lang.ITEM_SPONGE_MESSAGE.get() + ": " + hexChatColor + artdye.name() + " (" + hexCode + ")";
+                        this.player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(message));
+                    } catch (Exception e) {
+                        String message = Lang.ITEM_SPONGE_MESSAGE.get() + ": " + artdye.name();
+                        this.player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(message));
+                    }
+                } else {
+                    String message = Lang.ITEM_SPONGE_MESSAGE.get() + ": Custom Colour :: " + this.dye;
+                    this.player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(message));
+                }
+            });
+            return dirtyPixels;
+        }
+
+        if (strokeTime > 250) {
+            clean();
+        }
+
+        if (dirtyPixels.size() > 0) {
+            CachedPixel lastFlowPixel = dirtyPixels.get(dirtyPixels.size() - 1);
+            if (lastFlowPixel.getDye() != this.dye) {
+                clean();
+            } else {
+                flowBrush(lastFlowPixel.getX(), lastFlowPixel.getY(), pixel[0], pixel[1], this.dye);
+                dirtyPixels.add(new CachedPixel(pixel[0], pixel[1], this.dye));
                 return dirtyPixels;
             }
-            if (strokeTime > 250) {
-                clean();
-            }
-            byte[] pixel = getCurrentPixel();
-
-            if (pixel != null) {
-
-                if (dirtyPixels.size() > 0) {
-
-                    CachedPixel lastFlowPixel = dirtyPixels.get(dirtyPixels.size() - 1);
-
-                    if (lastFlowPixel.getDye() != dye) {
-                        clean();
-                    } else {
-                        flowBrush(lastFlowPixel.getX(), lastFlowPixel.getY(), pixel[0], pixel[1], dye);
-                        dirtyPixels.add(new CachedPixel(pixel[0], pixel[1], dye));
-                        return dirtyPixels;
-                    }
-                }
-                getPixelAt(pixel[0], pixel[1]).setColour(dye);;
-                dirtyPixels.add(new CachedPixel(pixel[0], pixel[1], dye));
-            }
         }
+
+        getPixelAt(pixel[0], pixel[1]).setColour(this.dye);
+        dirtyPixels.add(new CachedPixel(pixel[0], pixel[1], this.dye));
+
         return dirtyPixels;
     }
 
-    public Byte getColour() { 
+    public Byte getColour() {
         return this.dye;
     }
- 
+
     @Override
     public boolean checkMaterial(ItemStack brush) {
         return brush.getType() == Material.SPONGE;
@@ -81,7 +96,6 @@ public class Dropper extends Brush {
     }
 
     private void flowBrush(int x, int y, int x2, int y2, Byte dye) {
-
         int w = x2 - x;
         int h = y2 - y;
 
@@ -105,7 +119,6 @@ public class Dropper extends Brush {
 
             if (h < 0) {
                 dy2 = -1;
-
             } else if (h > 0) {
                 dy2 = 1;
             }

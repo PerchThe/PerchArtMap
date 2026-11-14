@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-	xmlns="http://maven.apache.org/POM/4.0.0"
-	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+		 xmlns="http://maven.apache.org/POM/4.0.0"
+		 xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>com.gitlab.blockstack</groupId>
 	<artifactId>ArtMap-parent</artifactId>
-	<version>3.9.27</version>
+	<version>3.9.24</version>
 	<description>Make pixel art!</description>
 	<packaging>pom</packaging>
 
@@ -65,10 +65,6 @@
 		</repository>
 		<!-- iDisguise -->
 		<repository>
-			<id>robingrether-repo</id>
-			<url>https://www.robingrether.de/mc/repo</url>
-		</repository>
-		<repository>
 			<id>citizen</id>
 			<url>https://maven.citizensnpcs.co/repo</url>
 		</repository>
@@ -100,7 +96,7 @@
 			<dependency>
 				<groupId>com.gitlab.blockstack</groupId>
 				<artifactId>ArtMap-api</artifactId>
-				<version>3.9.24</version>
+				<version>${project.version}</version>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>

@@ -112,7 +112,7 @@ public class ArtistHandler implements IArtistHandler {
 						} catch (SQLException | IOException | NoSuchFieldException | IllegalAccessException | ArtMapException sqe) {
 							sender.sendMessage(String.format(Lang.PREFIX + Lang.SAVE_FAILURE.get(), title));
 							ArtMap.instance().getLogger().log(Level.SEVERE, "Error saving artwork!", sqe);
-						} 
+						}
 					});
 					return Arrays.asList(AnvilGUI.ResponseAction.close());
 				});

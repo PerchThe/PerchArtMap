@@ -14,7 +14,7 @@ public class Version implements Comparable<Version> {
 
     public Version(Plugin plugin) {
         String[] strings = plugin.getDescription().getVersion().split("\\.");
-        
+
         int[] numbers = new int[strings.length];
         for (int i = 0; i < strings.length; i++) {
             //chop anything like -SNAPSHOT off the version number.
@@ -30,7 +30,13 @@ public class Version implements Comparable<Version> {
             if(str.contains("+")) {
                 str = str.substring(0, str.indexOf('+'));
             }
-            numbers[i] = Integer.parseInt(str);
+
+            // Fallback: Strip any remaining non-digit characters to prevent NumberFormatException
+            String clean = str.replaceAll("\\D", "");
+            if (clean.isEmpty()) {
+                clean = "0";
+            }
+            numbers[i] = Integer.parseInt(clean);
         }
         this.numbers = numbers;
     }
@@ -41,6 +47,7 @@ public class Version implements Comparable<Version> {
 
     public static Version getBukkitVersion() {
         String bukkit = Bukkit.getServer().getBukkitVersion();
+        Bukkit.getLogger().info("[ArtMap Debug] Attempting to parse version: " + bukkit);
         return getBukkitVersion(bukkit);
     }
 
@@ -50,10 +57,19 @@ public class Version implements Comparable<Version> {
      * @return Version Version specific wrapper.
      */
     public static Version getBukkitVersion(String bukkit) {
-        String[] ver = bukkit.substring(0, bukkit.indexOf('-')).split("\\.");
+        // Safely check for the dash just in case the format is completely unexpected
+        int dashIndex = bukkit.indexOf('-');
+        String baseVersion = dashIndex != -1 ? bukkit.substring(0, dashIndex) : bukkit;
+
+        String[] ver = baseVersion.split("\\.");
         int[] verNumbers = new int[ver.length];
         for (int i = 0; i < ver.length; i++) {
-            verNumbers[i] = Integer.parseInt(ver[i]);
+            // Strip out any non-numeric characters (like "build" from Purpur)
+            String clean = ver[i].replaceAll("\\D", "");
+            if (clean.isEmpty()) {
+                clean = "0";
+            }
+            verNumbers[i] = Integer.parseInt(clean);
         }
         return new Version(verNumbers);
     }
@@ -78,7 +94,7 @@ public class Version implements Comparable<Version> {
         }
         Version cVer = (Version) ver;
         return cVer.isEqualTo(this.numbers);
-        
+
     }
 
     @Override

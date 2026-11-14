@@ -56,13 +56,10 @@ public class CompatibilityManager implements RegionHandler {
         regionHandlers = new ArrayList<>();
         eventListeners = new ArrayList<>();
         loadRegionHandler("WorldGuard",WorldGuardCompat.class, "WorldGuard 7");
-        //Disable as it is 1.12 and lower
-        //loadRegionHandler("Factions",FactionsCompat.class, "Factions");
         loadRegionHandler("Factions",SabreFactionsCompat.class, "Sabre Factions");
         loadRegionHandler("GriefDefender",GriefDefenderCompat.class,"Grief Defender");
         loadRegionHandler("GriefPrevention",GriefPreventionCompat.class,"Grief Prevention");
         loadRegionHandler("RedProtect",RedProtectCompat.class, "Red Protect");
-        //likely can be removed as 1.12 and lower
         loadRegionHandler("ASkyBlock",ASkyBlockCompat.class, "ASkyBlock");
         loadRegionHandler("uSkyBlock",USkyBlockCompat.class, "uSkyBlock");
         loadRegionHandler("BentoBox",BentoBoxCompat.class, "BentoBox/BSkyBlock");
@@ -73,7 +70,7 @@ public class CompatibilityManager implements RegionHandler {
         loadRegionHandler("Residence",ResidenceCompat.class, "Residence");
         loadRegionHandler("Towny",TownyCompat.class, "Towny");
         reflectionHandler = loadReflectionHandler();
-        //Event handlers
+
         loadEventListener("MarriageMaster", MarriageMasterCompat.class, "Marriage Master");
         loadEventListener("CMI", CMICompat.class, "CMI");
         loadEventListener("Essentials", EssentialsCompat.class, "Essentials");
@@ -86,8 +83,8 @@ public class CompatibilityManager implements RegionHandler {
                     regionHandler.getClass().getSimpleName().replace("Compat", "")));
         }
 
-        //figure out palette version to load
         BukkitVersion version = VersionHandler.checkVersion();
+
         if(version.isLessOrEqualTo(BukkitVersion.v1_13)) {
             palette = new Palette_1_13();
         } else if(version.isLessThan(BukkitVersion.v1_16)) {
@@ -95,14 +92,13 @@ public class CompatibilityManager implements RegionHandler {
         } else if(version.isLessThan(BukkitVersion.v1_18)) {
             palette = new Palette_1_16();
         } else {
-            palette = new Palette_1_18();
+            palette = new Palette_1_18(); // Covers 1.20 and 26.x
         }
 
-        //which head loading code should we be using
         if(version.isLessThan(BukkitVersion.v1_20_2)) {
             headsRetriever = new HeadRetrieval_1_13();
         } else {
-            headsRetriever = new HeadRetrieval_1_20_2();
+            headsRetriever = new HeadRetrieval_1_20_2(); // Covers 1.20 and 26.x
         }
     }
 
@@ -113,7 +109,7 @@ public class CompatibilityManager implements RegionHandler {
 
     @Override
     public boolean checkBuildAllowed(Player player, Location location) {
-        if( player.isOp()) return true;  //op bypass all permission checks
+        if( player.isOp()) return true;
         for (RegionHandler regionHandler : regionHandlers) {
             if (!regionHandler.checkBuildAllowed(player, location)) return false;
         }
@@ -122,8 +118,8 @@ public class CompatibilityManager implements RegionHandler {
 
     @Override
     public boolean checkInteractAllowed(Player player, Entity entity, ClickType click) {
-        if( player.isOp()) return true; //op bypass all permission checks
-        if (checkBuildAllowed(player, entity.getLocation())) return true; //builders can override
+        if( player.isOp()) return true;
+        if (checkBuildAllowed(player, entity.getLocation())) return true;
         for (RegionHandler regionHandler : regionHandlers) {
             if (!regionHandler.checkInteractAllowed(player, entity, click)) return false;
         }
@@ -150,8 +146,6 @@ public class CompatibilityManager implements RegionHandler {
     private ReflectionHandler loadReflectionHandler() {
         ReflectionHandler denizenHandler = new DenizenCompat();
         if (denizenHandler.isLoaded()) return denizenHandler;
-        ReflectionHandler iDisguiseHandler = new iDisguiseCompat();
-        if (iDisguiseHandler.isLoaded()) return iDisguiseHandler;
         return new VanillaReflectionHandler();
     }
 
@@ -166,19 +160,11 @@ public class CompatibilityManager implements RegionHandler {
                 ArtMap.instance().getLogger().info(description + " not detected.  Hooks skipped.");
             }
         } catch (Throwable exception) {
-            ArtMap.instance().getLogger().log(Level.SEVERE,"Exception loading region handler for " + description + 
-                " please create a ticket on the Artmap gitlab page with the version of the plugin you are using!",exception);
+            ArtMap.instance().getLogger().log(Level.SEVERE,"Exception loading region handler for " + description +
+                    " please create a ticket on the Artmap gitlab page with the version of the plugin you are using!",exception);
         }
     }
 
-    /**
-     * Load the region handler if pluginName is loaded and meets ther version requirements.
-     * @param pluginName The plugin to check.
-     * @param handlerClass The class to load if it neets requierments.
-     * @param description The description to print when loaded or fails.
-     * @param lower The lowest version [inclusive] to load the handler.
-     * @param upper The Upper version [exclusive] to load the handler.
-     */
     private void loadRegionHandler(String pluginName, Class<? extends RegionHandler> handlerClass, String description, Version lower, Version upper) {
         try {
             if (ArtMap.instance().getServer().getPluginManager().isPluginEnabled(pluginName)) {
@@ -193,8 +179,8 @@ public class CompatibilityManager implements RegionHandler {
                 ArtMap.instance().getLogger().info(description + " not detected.  Hooks skipped.");
             }
         } catch (Throwable exception) {
-            ArtMap.instance().getLogger().log(Level.SEVERE,"Exception loading region handler for " + description + 
-                " please create a ticket on the Artmap gitlab page with the version of the plugin you are using!",exception);
+            ArtMap.instance().getLogger().log(Level.SEVERE,"Exception loading region handler for " + description +
+                    " please create a ticket on the Artmap gitlab page with the version of the plugin you are using!",exception);
         }
     }
 
@@ -209,11 +195,10 @@ public class CompatibilityManager implements RegionHandler {
                 ArtMap.instance().getLogger().info(description + " not detected.  Hooks skipped.");
             }
         } catch (Throwable exception) {
-            ArtMap.instance().getLogger().log(Level.SEVERE,"Exception loading event listener for " + description + 
-                " please create a ticket on the Artmap gitlab page with the version of the plugin you are using!",exception);
+            ArtMap.instance().getLogger().log(Level.SEVERE,"Exception loading event listener for " + description +
+                    " please create a ticket on the Artmap gitlab page with the version of the plugin you are using!",exception);
         }
     }
-
 
     @Override
     public String toString() {

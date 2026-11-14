@@ -13,8 +13,12 @@ public class Reflection {
     public static final String NMS;
 
     static {
-        String version = Bukkit.getServer().getClass().getPackage().getName();
-        NMS = version.replace("org.bukkit.craftbukkit", "net.minecraft.server");
+        String prefix = Bukkit.getServer().getClass().getPackage().getName();
+        if (prefix.equals("org.bukkit.craftbukkit") || !prefix.contains(".v")) {
+            NMS = "net.minecraft.server";
+        } else {
+            NMS = prefix.replace("org.bukkit.craftbukkit", "net.minecraft.server");
+        }
     }
 
     public Object getField(Object obj, String fieldName)
@@ -111,11 +115,11 @@ public class Reflection {
             try {
                 colors = (byte[]) getField(worldMap, "colors");
             } catch (NoSuchFieldException e) {
-                //Then we must be on 1.17
+                //Then we must be on 1.17+
                 colors = (byte[]) getField(worldMap, "g");
             }
         } catch (NoSuchFieldException | SecurityException
-                | IllegalArgumentException | IllegalAccessException e) {
+                 | IllegalArgumentException | IllegalAccessException e) {
             colors = null;
         }
         if (colors == null) {
@@ -125,17 +129,17 @@ public class Reflection {
     }
 
     public void setWorldMap(MapView mapView, byte[] colors) throws NoSuchFieldException, IllegalAccessException {
-            mapView.setCenterX(-999999);
-            mapView.setCenterZ(-999999);
-            
-            Object worldMap = getField(mapView, "worldMap");
-            try {
-                setField(worldMap, "colors", colors);
-            } catch (NoSuchFieldException e) {
-                //Then we must be on 1.17
-                setField(worldMap, "g", colors);
-            }
+        mapView.setCenterX(-999999);
+        mapView.setCenterZ(-999999);
 
-            mapView.setScale(MapView.Scale.FARTHEST);
+        Object worldMap = getField(mapView, "worldMap");
+        try {
+            setField(worldMap, "colors", colors);
+        } catch (NoSuchFieldException e) {
+            //Then we must be on 1.17+
+            setField(worldMap, "g", colors);
+        }
+
+        mapView.setScale(MapView.Scale.FARTHEST);
     }
 }
