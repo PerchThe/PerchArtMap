@@ -57,6 +57,14 @@ class PlayerInteractListener implements RegisteredListener {
         if (ArtMap.instance().getPreviewManager().endPreview(event.getPlayer()))
             event.setCancelled(true);
 
+        // Prevent throwing Eyes of Ender while actively painting at an easel
+        if (event.getItem() != null
+                && event.getItem().getType() == Material.ENDER_EYE
+                && ArtMap.instance().getArtistHandler().containsPlayer(event.getPlayer())) {
+            event.setCancelled(true);
+            return;
+        }
+
         // Don't place paint brushes in the world
         if (ArtMaterial.getCraftItemType(event.getItem()) == ArtMaterial.PAINT_BRUSH && (event.getAction() == Action.RIGHT_CLICK_BLOCK)) {
             event.setCancelled(true);
