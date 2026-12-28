@@ -125,6 +125,7 @@ public class ArtistHandler implements IArtistHandler {
 					Easel easel = session.getEasel();
 					ArtMap.instance().getScheduler().SYNC.run(() -> {
 						try {
+							session.persistMap(false);
 							Canvas canvas = Canvas.getCanvas(easel.getItem()).orElseThrow(()-> new ArtMapException("Failed to retrieve canvas!"));
 							MapArt art1 = ArtMap.instance().getArtDatabase().saveArtwork(canvas, title, sender);
 							ArtMap.instance().getArtistHandler().removePlayer(sender);
@@ -203,9 +204,17 @@ public class ArtistHandler implements IArtistHandler {
 	}
 
 	private void clearPlayers() {
-		for (UUID uuid : artists.keySet()) {
+		for (UUID uuid : new java.util.ArrayList<>(artists.keySet())) {
 			try {
-				removePlayer(Bukkit.getPlayer(uuid));
+				Player player = Bukkit.getPlayer(uuid);
+				if (player != null) {
+					removePlayer(player);
+				} else {
+					ArtSession session = artists.remove(uuid);
+					if (session != null && session.isActive()) {
+						session.end(null);
+					}
+				}
 			} catch (SQLException | IOException e) {
 				ArtMap.instance().getLogger().log(Level.SEVERE,"Error clearing players art session!",e);
 			}

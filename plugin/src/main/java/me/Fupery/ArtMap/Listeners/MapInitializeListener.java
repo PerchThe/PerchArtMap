@@ -60,7 +60,11 @@ public class MapInitializeListener extends BukkitRunnable implements RegisteredL
                 if (ArtMap.instance() == null || !ArtMap.instance().isEnabled()) {
                     return;
                 }
-                if (!ArtMap.instance().getArtDatabase().containsArtwork(mapId)) {
+                boolean knownArt = ArtMap.instance().getArtDatabase().containsArtwork(mapId);
+                if (!knownArt && ArtMap.instance().getArtDatabase() instanceof me.Fupery.ArtMap.IO.Database.Database db) {
+                    knownArt = db.containsMap(mapId);
+                }
+                if (!knownArt) {
                     continue; // Do not abort queue when a vanilla map initializes!
                 }
                 stop = 1;

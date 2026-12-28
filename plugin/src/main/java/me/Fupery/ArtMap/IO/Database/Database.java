@@ -142,6 +142,9 @@ public final class Database implements IDatabase {
 		// new artwork
 		MapArt artwork = new MapArt(art.getMapId(), title, player.getUniqueId(),player.getName(),new Date());
 		MapView mapView = ArtMap.getMap(art.getMapId());
+		if (mapView != null) {
+			new Map(mapView).setMap(ArtMap.instance().getReflection().getMap(mapView), true);
+		}
 		CompressedMap map = CompressedMap.compress(mapView);
 		artworks.addArtwork(artwork);
 		if (maps.containsMap(map.getId())) {
@@ -230,6 +233,13 @@ public final class Database implements IDatabase {
     @Override
     public boolean containsArtwork(int mapId) throws SQLException {
         return artworks.containsMapID(mapId);
+    }
+
+    /**
+     * Check if the maps table contains saved pixel data (finished artwork OR unsaved in-progress easel painting).
+     */
+    public boolean containsMap(int mapId) throws SQLException {
+        return maps.containsMap(mapId);
     }
 
     /**

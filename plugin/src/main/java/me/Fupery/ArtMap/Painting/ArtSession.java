@@ -187,7 +187,7 @@ public class ArtSession implements IArtSession {
     }
 
     public boolean removeKit(Player player) {
-        if (inventory == null) {
+        if (inventory == null || player == null) {
             return false;
         }
         ItemStack[] hotbar = new ItemStack[10];
