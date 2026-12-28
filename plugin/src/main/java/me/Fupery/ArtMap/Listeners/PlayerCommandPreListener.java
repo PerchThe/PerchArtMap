@@ -27,14 +27,32 @@ class PlayerCommandPreListener implements RegisteredListener {
 	
 	@EventHandler
 	public void onCommandPre(PlayerCommandPreprocessEvent event){
-		if(ArtMap.instance().getArtistHandler().getCurrentSession(event.getPlayer()) != null &&
-			ArtMap.instance().getArtistHandler().getCurrentSession(event.getPlayer()).isInArtKit()){
-			String message = event.getMessage().toLowerCase();
-			if(message.startsWith("/")) {
-				for(String disallowed : this.blacklist) {
-					if(message.startsWith(disallowed, 1)) {
-						event.setCancelled(true);
-						event.getPlayer().sendMessage(Lang.PREFIX + ChatColor.RED + "This command can't be used at an easel.");
+		if (ArtMap.instance().getArtistHandler().containsPlayer(event.getPlayer())) {
+			String message = event.getMessage().trim().toLowerCase();
+			if (message.startsWith("/")) {
+				String rawBase = message.substring(1).split("\\s+")[0];
+				String base = rawBase.contains(":") ? rawBase.substring(rawBase.indexOf(':') + 1) : rawBase;
+				if (rawBase.startsWith("evergreendisplayentities:")
+						|| rawBase.startsWith("perchdisplayentities:")
+						|| rawBase.startsWith("displayentities:")
+						|| rawBase.startsWith("evergreenentityeditor:")
+						|| base.equals("de")
+						|| base.equals("displayentities")
+						|| base.equals("displayentity")
+						|| base.equals("ee")
+						|| base.equals("entityeditor")) {
+					event.setCancelled(true);
+					event.getPlayer().sendMessage(Lang.PREFIX + ChatColor.RED + "Exit the easel before using editor commands.");
+					return;
+				}
+				if (ArtMap.instance().getArtistHandler().getCurrentSession(event.getPlayer()) != null
+						&& ArtMap.instance().getArtistHandler().getCurrentSession(event.getPlayer()).isInArtKit()) {
+					for (String disallowed : this.blacklist) {
+						if (!disallowed.isEmpty() && message.startsWith(disallowed.toLowerCase(), 1)) {
+							event.setCancelled(true);
+							event.getPlayer().sendMessage(Lang.PREFIX + ChatColor.RED + "This command can't be used at an easel.");
+							return;
+						}
 					}
 				}
 			}

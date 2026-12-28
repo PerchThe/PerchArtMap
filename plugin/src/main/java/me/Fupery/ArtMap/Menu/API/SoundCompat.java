@@ -476,13 +476,25 @@ public enum SoundCompat {
     }
 
     private static Sound getSound(String name) {
-        Sound sound;
-        try {
-            sound = Sound.valueOf(name);
-        } catch (Exception e) {
-            sound = null;
+        if (name == null || name.isEmpty()) return null;
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        org.bukkit.NamespacedKey exact = org.bukkit.NamespacedKey.fromString("minecraft:" + lower);
+        if (exact != null) {
+            Sound s = org.bukkit.Registry.SOUNDS.get(exact);
+            if (s != null) return s;
         }
-        return sound;
+        String dotted = lower.replace('_', '.');
+        org.bukkit.NamespacedKey dottedKey = org.bukkit.NamespacedKey.fromString("minecraft:" + dotted);
+        if (dottedKey != null) {
+            Sound s = org.bukkit.Registry.SOUNDS.get(dottedKey);
+            if (s != null) return s;
+        }
+        for (Sound candidate : org.bukkit.Registry.SOUNDS) {
+            if (candidate.getKey().getKey().replace('.', '_').equalsIgnoreCase(name)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     public void play(Player player) {

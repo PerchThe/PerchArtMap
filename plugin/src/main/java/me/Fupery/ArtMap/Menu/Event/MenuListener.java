@@ -10,6 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -51,6 +52,13 @@ public class MenuListener implements Listener {
         Inventory top = player.getOpenInventory().getTopInventory();
         Inventory clicked = event.getClickedInventory();
 
+        // Cancel DOUBLE_CLICK / COLLECT_TO_CURSOR everywhere while menu is open to prevent GUI item theft/dupes
+        if (event.getClick() == ClickType.DOUBLE_CLICK
+                || event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
+            event.setCancelled(true);
+            return;
+        }
+
         // Cancel all top-inventory interactions (menu itself)
         if (clicked != null && clicked.equals(top)) {
             event.setCancelled(true);
@@ -61,12 +69,15 @@ public class MenuListener implements Listener {
             }
 
             fireMenuEvent(new MenuEvent.MenuInteractEvent(player, clicked, slot, event.getClick()));
+            return;
         }
 
-        // Cancel shift-click from bottom inventory into menu
+        // Cancel shift-click / move-to-other-inventory from bottom inventory into menu
         if (clicked != null && !clicked.equals(top)) {
             ClickType type = event.getClick();
-            if (type == ClickType.SHIFT_LEFT || type == ClickType.SHIFT_RIGHT) {
+            if (type == ClickType.SHIFT_LEFT
+                    || type == ClickType.SHIFT_RIGHT
+                    || event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
                 event.setCancelled(true);
             }
         }
@@ -106,12 +117,8 @@ public class MenuListener implements Listener {
         if (handler.isTrackingPlayer(player)) {
             fireMenuEvent(new MenuEvent.MenuCloseEvent(player, MenuCloseReason.DEATH));
 
-            // Remove preview items only
-            for (ItemStack item : event.getDrops()) {
-                if (item != null && ArtistArtworksMenu.isPreviewItem(item)) {
-                    item.setType(Material.AIR);
-                }
-            }
+            // Remove preview items cleanly without mutating ItemStack.setType(...)
+            event.getDrops().removeIf(item -> item != null && ArtistArtworksMenu.isPreviewItem(item));
         }
     }
 

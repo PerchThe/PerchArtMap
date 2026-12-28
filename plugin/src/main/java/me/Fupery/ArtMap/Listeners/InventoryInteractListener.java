@@ -5,13 +5,17 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.inventory.ItemStack;
 
 import me.Fupery.ArtMap.ArtMap;
+import me.Fupery.ArtMap.Painting.ArtSession;
 import me.Fupery.ArtMap.Recipe.ArtItem;
 import me.Fupery.ArtMap.Utils.ItemUtils;
 
@@ -22,30 +26,75 @@ class InventoryInteractListener implements RegisteredListener {
         checkPreviewing(event.getPlayer(), event);
     }
 
+    private boolean isExternalInventory(InventoryType type) {
+        return type != InventoryType.PLAYER
+                && type != InventoryType.CRAFTING
+                && type != InventoryType.CREATIVE;
+    }
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        checkPreviewing((Player) event.getWhoClicked(), event);
-        checkArtKitPagination(((Player) event.getWhoClicked()), event.getCurrentItem(), event);
-        
-        //prevent Artkit items from going into inventories they shouldn't like
-        //ender chest and crafting table but allow it in creative mode
-        if( event.getWhoClicked().getGameMode() != GameMode.CREATIVE &&
-            event.getInventory().getType() != InventoryType.PLAYER && 
-            event.getInventory().getType() != InventoryType.CRAFTING &&
-            event.getInventory().getType() != InventoryType.CREATIVE) {
-            if(isKitDrop((Player) event.getWhoClicked(), event.getCurrentItem())) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        checkPreviewing(player, event);
+        checkArtKitPagination(player, event.getCurrentItem(), event);
+
+        ArtSession session = ArtMap.instance().getArtistHandler().getCurrentSession(player);
+        boolean inArtKit = session != null && session.isInArtKit();
+
+        // ALWAYS lock armor slots while in ArtKit (never hidden behind an else-if!)
+        if (inArtKit && event.getSlotType() == InventoryType.SlotType.ARMOR) {
+            event.setCancelled(true);
+            return;
+        }
+
+        // Prevent ArtKit items & armor smuggling via external inventories (chests, /ec, etc.)
+        if (player.getGameMode() != GameMode.CREATIVE && isExternalInventory(event.getView().getTopInventory().getType())) {
+            if (isKitDrop(player, event.getCurrentItem()) || isKitDrop(player, event.getCursor())) {
                 event.setCancelled(true);
+                return;
+            }
+            if (inArtKit) {
+                if (event.getClick() == ClickType.NUMBER_KEY) {
+                    int hotbarSlot = event.getHotbarButton();
+                    ItemStack hotbarItem = (hotbarSlot >= 0 && hotbarSlot < 9) ? player.getInventory().getItem(hotbarSlot) : null;
+                    if (isKitDrop(player, hotbarItem) || event.getClickedInventory() != player.getInventory()) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                }
+                if (event.getClick() == ClickType.SWAP_OFFHAND) {
+                    if (isKitDrop(player, player.getInventory().getItemInOffHand())
+                            || event.getClickedInventory() != player.getInventory()) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                }
+                if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR
+                        || event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
+                    event.setCancelled(true);
+                    return;
+                }
             }
         }
-        // lock armor slots while at the easel
-		else if (ArtMap.instance().getConfiguration().FORCE_ART_KIT && 
-            event.getWhoClicked().hasPermission("artmap.artkit") &&
-			ArtMap.instance().getArtistHandler().getCurrentSession((Player) event.getWhoClicked()) != null &&
-			ArtMap.instance().getArtistHandler().getCurrentSession((Player) event.getWhoClicked()).isInArtKit() &&
-			event.getSlotType() == InventoryType.SlotType.ARMOR){
-			event.setCancelled(true);
-		}
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        ArtSession session = ArtMap.instance().getArtistHandler().getCurrentSession(player);
+        boolean inArtKit = session != null && session.isInArtKit();
+
+        if (player.getGameMode() != GameMode.CREATIVE && isExternalInventory(event.getView().getTopInventory().getType())) {
+            if (inArtKit || isKitDrop(player, event.getOldCursor())) {
+                int topSize = event.getView().getTopInventory().getSize();
+                for (int rawSlot : event.getRawSlots()) {
+                    if (rawSlot < topSize) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     @EventHandler
@@ -100,7 +149,7 @@ class InventoryInteractListener implements RegisteredListener {
 	}
 
     private boolean isKitDrop(Player player, ItemStack itemStack) {
-        if (ArtMap.instance().getArtistHandler().containsPlayer(player)) {
+        if (itemStack != null && ArtMap.instance().getArtistHandler().containsPlayer(player)) {
 			if (ItemUtils.hasKey(itemStack, ArtItem.KIT_KEY) || ItemUtils.hasKey(itemStack, "Artkit:Next")
 					|| ItemUtils.hasKey(itemStack, "Artkit:Back")) {
 				return true;
@@ -113,6 +162,8 @@ class InventoryInteractListener implements RegisteredListener {
     public void unregister() {
         PlayerItemHeldEvent.getHandlerList().unregister(this);
         InventoryClickEvent.getHandlerList().unregister(this);
+        InventoryDragEvent.getHandlerList().unregister(this);
         PlayerDropItemEvent.getHandlerList().unregister(this);
+        EntityPickupItemEvent.getHandlerList().unregister(this);
     }
 }

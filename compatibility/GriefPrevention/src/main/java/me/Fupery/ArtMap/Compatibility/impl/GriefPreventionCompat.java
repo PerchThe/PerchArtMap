@@ -1,6 +1,7 @@
 package me.Fupery.ArtMap.Compatibility.impl;
 
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
@@ -27,10 +28,11 @@ public class GriefPreventionCompat implements RegionHandler {
     @Override
     public boolean checkInteractAllowed(Player player, Entity entity, ClickType click) {
         Claim claim = api.dataStore.getClaimAt(entity.getLocation(), false, null);
-        if(claim == null) {
+        if (claim == null) {
             return true;
         }
-        return (claim.allowAccess(player) == null);
+        // Require Build or Container trust (NOT Access-only trust) before painting/modifying/stealing easel artworks
+        return claim.allowBuild(player, Material.ARMOR_STAND) == null || claim.allowContainers(player) == null;
     }
 
     @Override

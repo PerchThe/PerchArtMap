@@ -12,12 +12,12 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.text.MessageFormat;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
@@ -49,11 +49,11 @@ import me.Fupery.ArtMap.api.Exception.HeadFetchException;
 public class HeadsCache {
 	private static String					API_PROFILE_LINK	= "https://sessionserver.mojang.com/session/minecraft/profile/";
 
-	private static final Map<UUID, TextureData>	textureCache	= Collections.synchronizedMap( new HashMap<>());
+	private static final Map<UUID, TextureData>	textureCache	= new ConcurrentHashMap<>();
 	/** Map to convert names to UUIDs for players that have never logged in to the server.
 	 * This is temporary till DB schema update that adds names to db.
 	 */
-	private static final Map<String, UUID> nameToUUID = new HashMap<>();
+	private static final Map<String, UUID> nameToUUID = new ConcurrentHashMap<>();
 	private File						   cacheFile;
 	private ArtMap plugin;
 
@@ -75,10 +75,12 @@ public class HeadsCache {
 			plugin.getServer().getScheduler().runTaskLaterAsynchronously(plugin, this::initHeadCache
 			, plugin.getConfiguration().HEAD_PREFETCH_DELAY);
 		}
-		//int the nameToUUID
-		textureCache.entrySet().stream().forEach(entry -> 
-			nameToUUID.put(entry.getValue().name, entry.getKey())
-		);
+		//init the nameToUUID
+		textureCache.forEach((uuid, data) -> {
+			if (data != null && data.name != null) {
+				nameToUUID.put(data.name, uuid);
+			}
+		});
 	}
 
 	public void updateCache(UUID playerId) {
@@ -169,7 +171,7 @@ public class HeadsCache {
 			Gson gson = ArtMap.instance().getGson(true);
 			Type collectionType = new TypeToken<Map<UUID,TextureData>>() {
 			}.getType();
-			gson.toJson(textureCache, collectionType, writer);	
+			gson.toJson(new HashMap<>(textureCache), collectionType, writer);	
 		} catch (IOException e) {
 			ArtMap.instance().getLogger().log(Level.SEVERE, "Failure writing head cache!", e);
 		}
@@ -255,7 +257,9 @@ public class HeadsCache {
 				if(textData.isPresent()) {
 					textureCache.put(playerId, textData.get());
 					this.saveCacheFile(cacheFile);
-					nameToUUID.put(player.getName(), player.getUniqueId());
+					if (player.getName() != null) {
+						nameToUUID.put(player.getName(), player.getUniqueId());
+					}
 					return HeadCacheResponeType.SERVER;
 				}
 			}
@@ -265,7 +269,9 @@ public class HeadsCache {
 				if(data.isPresent()) {
 					textureCache.put(playerId, data.get());
 					this.saveCacheFile(cacheFile);
-					nameToUUID.put(data.get().name, playerId);
+					if (data.get().name != null) {
+						nameToUUID.put(data.get().name, playerId);
+					}
 					return HeadCacheResponeType.MOJANG_API;
 				}
 			}

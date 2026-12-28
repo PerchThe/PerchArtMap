@@ -23,12 +23,12 @@ public enum EaselEffect {
 		playEffect(location, Particle.CRIT);
     }),
     SAVE_ARTWORK(location -> {
-		playEffect(location, Particle.VILLAGER_HAPPY);
+		playEffect(location, resolveParticle("HAPPY_VILLAGER", "VILLAGER_HAPPY"));
         SoundCompat.ENTITY_EXPERIENCE_ORB_PICKUP.play(location, 1, 0);
     }),
     MOUNT_CANVAS(location -> {
         SoundCompat.BLOCK_CLOTH_STEP.play(location, 1, 0);
-		playEffect(location, Particle.SPELL);
+		playEffect(location, resolveParticle("EFFECT", "SPELL"));
     }),
     START_RIDING(location -> {
         SoundCompat.ENTITY_ITEM_PICKUP.play(location, 1, -3);
@@ -39,6 +39,16 @@ public enum EaselEffect {
 
     EaselEffect(EffectPlayer effect) {
         this.effect = effect;
+    }
+
+    private static Particle resolveParticle(String... names) {
+        for (String name : names) {
+            try {
+                return Particle.valueOf(name);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return Particle.CLOUD;
     }
 
 	private static void playEffect(Location loc, Particle effect) {

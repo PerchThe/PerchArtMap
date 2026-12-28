@@ -10,9 +10,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 
 import me.Fupery.ArtMap.ArtMap;
 import me.Fupery.ArtMap.api.Config.Lang;
@@ -36,10 +40,31 @@ import net.wesjd.anvilgui.AnvilGUI;
 
 public class ArtistHandler implements IArtistHandler {
 
+	public static final NamespacedKey EDITOR_ACTIVE_KEY = new NamespacedKey("evergreen", "editor_active");
+	public static final String EDITOR_TAG = "artmap";
+
 	private final ConcurrentHashMap<UUID, ArtSession> artists;
 
 	public ArtistHandler() {
 		artists = new ConcurrentHashMap<>();
+	}
+
+	public boolean isInOtherEditor(Player player) {
+		if (player == null) return false;
+		String activeTag = player.getPersistentDataContainer().get(EDITOR_ACTIVE_KEY, PersistentDataType.STRING);
+		if (activeTag != null && !EDITOR_TAG.equals(activeTag)) {
+			return true;
+		}
+		return !containsPlayer(player) && player.hasMetadata("evergreen_editor_active");
+	}
+
+	public void clearStaleEditorLock(Player player) {
+		if (player == null || containsPlayer(player)) return;
+		PersistentDataContainer pdc = player.getPersistentDataContainer();
+		if (EDITOR_TAG.equals(pdc.get(EDITOR_ACTIVE_KEY, PersistentDataType.STRING))) {
+			pdc.remove(EDITOR_ACTIVE_KEY);
+		}
+		player.removeMetadata("evergreen_editor_active", ArtMap.instance());
 	}
 
 	public boolean handlePacket(Player sender, ArtistPacket packet) {
@@ -125,6 +150,10 @@ public class ArtistHandler implements IArtistHandler {
 
 	public void addPlayer(final Player player, Easel easel, Map map, int yawOffset)
 			throws ReflectiveOperationException, SQLException, IOException {
+		if (isInOtherEditor(player)) {
+			player.sendMessage(ChatColor.RED + "Exit your current editor mode before using an easel!");
+			return;
+		}
 		ArtSession session = new ArtSession(player, easel, map, yawOffset);
 		if (session.start(player)) {
 			ArtMap.instance().getProtocolManager().getPacketReceiver().injectPlayer(player);
@@ -180,6 +209,9 @@ public class ArtistHandler implements IArtistHandler {
 			} catch (SQLException | IOException e) {
 				ArtMap.instance().getLogger().log(Level.SEVERE,"Error clearing players art session!",e);
 			}
+		}
+		for (Player online : Bukkit.getOnlinePlayers()) {
+			clearStaleEditorLock(online);
 		}
 	}
 

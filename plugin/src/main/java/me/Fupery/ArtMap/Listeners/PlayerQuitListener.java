@@ -8,6 +8,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerKickEvent;
@@ -32,16 +33,29 @@ class PlayerQuitListener implements RegisteredListener {
         ArtSession.clearHotbar(event.getPlayer());
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerDeath(PlayerDeathEvent event) {
         if (event.getEntity().getType() != EntityType.PLAYER) {
             return;
         }
         Player player = event.getEntity();
+        boolean hadKit = ArtMap.instance().getArtistHandler().containsPlayer(player)
+                && ArtMap.instance().getArtistHandler().getCurrentSession(player) != null
+                && ArtMap.instance().getArtistHandler().getCurrentSession(player).isInArtKit();
         endPlayerArtSession(player);
+        if (hadKit) {
+            event.getDrops().clear();
+            if (!event.getKeepInventory()) {
+                for (ItemStack item : player.getInventory().getContents()) {
+                    if (item != null && item.getType() != Material.AIR) {
+                        event.getDrops().add(item.clone());
+                    }
+                }
+            }
+        }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerDamage(EntityDamageEvent event) {
         if (event.getEntity().getType() != EntityType.PLAYER) {
             return;
@@ -58,33 +72,35 @@ class PlayerQuitListener implements RegisteredListener {
     @Override
     public void unregister() {
         PlayerQuitEvent.getHandlerList().unregister(this);
+        PlayerKickEvent.getHandlerList().unregister(this);
         PlayerDeathEvent.getHandlerList().unregister(this);
+        EntityDamageEvent.getHandlerList().unregister(this);
         PlayerTeleportEvent.getHandlerList().unregister(this);
     }
 
     /**
-     * Convience method to end a players art sessions including removing artkit and
-     * previews.
-     * 
-     * @param player The player who's session is ending.
+     * Convenience method to end a player's art session including restoring inventory
+     * and ending previews. Always restores inventory even if already dismounted.
+     *
+     * @param player The player whose session is ending.
      */
     public static void endPlayerArtSession(Player player) {
         if (ArtMap.instance().getArtistHandler().containsPlayer(player)) {
-            if (player.isInsideVehicle()) {
-                ArtMap.instance().getArtistHandler().getCurrentSession(player).removeKit(player);
-                try {
-                    ArtMap.instance().getArtistHandler().removePlayer(player);
-                } catch (SQLException | IOException e) {
-                    ArtMap.instance().getLogger().log(Level.SEVERE, "Database error!", e);
-                    return; 
-                }
+            ArtSession session = ArtMap.instance().getArtistHandler().getCurrentSession(player);
+            if (session != null) {
+                session.removeKit(player);
+            }
+            try {
+                ArtMap.instance().getArtistHandler().removePlayer(player);
+            } catch (SQLException | IOException e) {
+                ArtMap.instance().getLogger().log(Level.SEVERE, "Database error!", e);
             }
         }
-		if (ArtMap.instance().getPreviewManager().isPreviewing(player)) {
+        if (ArtMap.instance().getPreviewManager().isPreviewing(player)) {
             ItemStack item = player.getInventory().getItemInMainHand();
-			if (item.getType() == Material.FILLED_MAP) {
-				ArtMap.instance().getPreviewManager().endPreview(player);
-			}
-		}
+            if (item.getType() == Material.FILLED_MAP) {
+                ArtMap.instance().getPreviewManager().endPreview(player);
+            }
+        }
     }
 }

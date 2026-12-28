@@ -9,6 +9,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.ProtocolLibrary;
 import com.comphenix.protocol.events.*;
+import com.comphenix.protocol.wrappers.EnumWrappers;
+import com.comphenix.protocol.wrappers.WrappedEnumEntityUseAction;
 
 import me.Fupery.ArtMap.ArtMap;
 import me.Fupery.ArtMap.IO.Protocol.In.Packet.ArtistPacket;
@@ -22,7 +24,7 @@ import static me.Fupery.ArtMap.IO.Protocol.In.Packet.ArtistPacket.PacketInteract
 
 public class ProtocolLibReceiver extends PacketReceiver {
 
-    private final Map<UUID, Long> lastLeftClick = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastUseEntity = new ConcurrentHashMap<>();
     private PacketType leftClickType;
 
     public ProtocolLibReceiver() {
@@ -53,28 +55,52 @@ public class ProtocolLibReceiver extends PacketReceiver {
         ProtocolLibrary.getProtocolManager().addPacketListener(new DefaultPacketAdapter(options));
     }
 
+    private EnumWrappers.EntityUseAction readEntityUseAction(PacketContainer packet) {
+        try {
+            WrappedEnumEntityUseAction wrapped = packet.getEnumEntityUseActions().readSafely(0);
+            if (wrapped != null) {
+                return wrapped.getAction();
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            return packet.getEntityUseActions().readSafely(0);
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private ArtistPacket getPacketType(PacketContainer packet, Player player) {
+        long now = System.currentTimeMillis();
+        UUID playerId = player.getUniqueId();
+
         if (packet.getType() == PacketType.Play.Client.LOOK) {
             return new ArtistPacket.PacketLook(packet.getFloat().readSafely(0), packet.getFloat().readSafely(1));
 
-        } else if (packet.getType() == leftClickType) {
-            // ARM_ANIMATION / PUNCH is sent when a player Left-Clicks.
-            lastLeftClick.put(player.getUniqueId(), System.currentTimeMillis());
-            return new PacketInteract(InteractType.ATTACK);
-
         } else if (packet.getType() == PacketType.Play.Client.USE_ENTITY) {
-            // Ignore the fake USE_ENTITY packet that trails a left-click
-            Long lastClick = lastLeftClick.get(player.getUniqueId());
-            if (lastClick != null && (System.currentTimeMillis() - lastClick) < 50) {
-                return null;
+            // Clients send USE_ENTITY BEFORE ARM_ANIMATION when clicking an entity.
+            // Inspect the actual EntityUseAction so ATTACK vs INTERACT is always accurate.
+            lastUseEntity.put(playerId, now);
+            EnumWrappers.EntityUseAction action = readEntityUseAction(packet);
+            if (action == EnumWrappers.EntityUseAction.ATTACK) {
+                return new PacketInteract(InteractType.ATTACK);
             }
             return new PacketInteract(InteractType.INTERACT);
+
+        } else if (packet.getType() == leftClickType) {
+            // Suppress the trailing ARM_ANIMATION / PUNCH that follows USE_ENTITY on the same click
+            Long lastUse = lastUseEntity.get(playerId);
+            if (lastUse != null && (now - lastUse) < 50L) {
+                return null;
+            }
+            return new PacketInteract(InteractType.ATTACK);
         }
         return null;
     }
 
     @Override
     public void close() {
+        lastUseEntity.clear();
         ProtocolLibrary.getProtocolManager().removePacketListeners(ArtMap.instance());
     }
 
@@ -87,14 +113,23 @@ public class ProtocolLibReceiver extends PacketReceiver {
         public void onPacketReceiving(PacketEvent event) {
             ArtistHandler handler = ArtMap.instance().getArtistHandler();
             try {
-                if (!handler.containsPlayer(event.getPlayer())) return;
+                Player player = event.getPlayer();
+                if (!handler.containsPlayer(player)) return;
 
-                ArtistPacket packet = getPacketType(event.getPacket(), event.getPlayer());
+                ArtistPacket packet = getPacketType(event.getPacket(), player);
                 if (packet == null) return;
 
-                if (!onPacketPlayIn(handler, event.getPlayer(), packet)) {
+                if (packet instanceof PacketInteract) {
+                    // Cancel vanilla interaction on the easel entities immediately
                     event.setCancelled(true);
                 }
+
+                // Dispatch all Bukkit API / inventory / painting calls onto the main server thread
+                ArtMap.instance().getScheduler().SYNC.run(() -> {
+                    if (player.isOnline() && handler.containsPlayer(player)) {
+                        onPacketPlayIn(handler, player, packet);
+                    }
+                });
             } catch (UnsupportedOperationException e) {
                 // ProtocolLib fake player exception bypass
             }
@@ -105,5 +140,9 @@ public class ProtocolLibReceiver extends PacketReceiver {
     public void injectPlayer(Player player) throws ReflectiveOperationException {}
 
     @Override
-    public void uninjectPlayer(Player player) {}
+    public void uninjectPlayer(Player player) {
+        if (player != null) {
+            lastUseEntity.remove(player.getUniqueId());
+        }
+    }
 }

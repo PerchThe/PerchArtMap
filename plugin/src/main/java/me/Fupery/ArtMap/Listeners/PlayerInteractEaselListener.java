@@ -32,21 +32,21 @@ import me.Fupery.ArtMap.api.Easel.ClickType;
 
 class PlayerInteractEaselListener implements RegisteredListener {
 
-    @EventHandler(priority = EventPriority.LOW)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerInteractAtEntity(PlayerInteractAtEntityEvent event) {
         Player player = event.getPlayer();
         callEaselEvent(player, event.getRightClicked(), event, isSneaking(player));
         checkPreviewing(player, event);
     }
 
-    @EventHandler(priority = EventPriority.LOW)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerArmorStandManipulate(PlayerArmorStandManipulateEvent event) {
         Player player = event.getPlayer();
         callEaselEvent(player, event.getRightClicked(), event, ClickType.LEFT_CLICK);
         checkPreviewing(player, event);
     }
 
-    @EventHandler(priority = EventPriority.LOW)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
         Player player = event.getPlayer();
         callEaselEvent(null, event.getRightClicked(), event, isSneaking(player));
@@ -54,12 +54,12 @@ class PlayerInteractEaselListener implements RegisteredListener {
     }
 
 
-    @EventHandler(priority = EventPriority.LOW)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
         callEaselEvent(event.getDamager(), event.getEntity(), event, ClickType.LEFT_CLICK);
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onHangingBreakByEntity(HangingBreakByEntityEvent event) {
         if (event.getCause() == HangingBreakEvent.RemoveCause.ENTITY) {
             callEaselEvent(event.getRemover(), event.getEntity(), event, ClickType.LEFT_CLICK);
@@ -114,6 +114,11 @@ class PlayerInteractEaselListener implements RegisteredListener {
 
         if (!(clicker instanceof Player)) return;
         Player player = (Player) clicker;
+
+        if (ArtMap.instance().getArtistHandler().isInOtherEditor(player)) {
+            player.sendMessage(org.bukkit.ChatColor.RED + "Exit your current editor mode before using an easel!");
+            return;
+        }
 
         boolean interactionAllowed = (click == ClickType.SHIFT_RIGHT_CLICK) ?
                 ArtMap.instance().getCompatManager().checkBuildAllowed(player, clicked.getLocation()) :

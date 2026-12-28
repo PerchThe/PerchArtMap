@@ -20,6 +20,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.metadata.FixedMetadataValue;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 
 import me.Fupery.ArtMap.ArtMap;
 import me.Fupery.ArtMap.api.Colour.ArtDye;
@@ -85,12 +88,17 @@ public class ArtSession implements IArtSession {
                 if (player.getVehicle() != null)
                     Lang.ActionBar.PAINTING.send(player);
             }, 30);
+            player.getPersistentDataContainer().set(ArtistHandler.EDITOR_ACTIVE_KEY, PersistentDataType.STRING, ArtistHandler.EDITOR_TAG);
+            player.setMetadata("evergreen_editor_active", new FixedMetadataValue(ArtMap.instance(), ArtistHandler.EDITOR_TAG));
             if (ArtMap.instance().getConfiguration().FORCE_ART_KIT && player.hasPermission("artmap.artkit")) {
                 addKit(player);
             }
             map.setRenderer(canvas);
             persistMap(false);
         } catch (NoSuchFieldException | IllegalAccessException e) {
+            removeKit(player);
+            clearEditorLock(player);
+            easel.removeUser();
             player.sendMessage("Error restoring painting! Check server logs for more details!");
             ArtMap.instance().getLogger().log(Level.SEVERE, "Error restoring painting on easel.", e);
             event.setCancelled(true);
@@ -199,20 +207,58 @@ public class ArtSession implements IArtSession {
         return easel;
     }
 
+    private static void clearEditorLock(Player player) {
+        if (player == null) return;
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        if (ArtistHandler.EDITOR_TAG.equals(pdc.get(ArtistHandler.EDITOR_ACTIVE_KEY, PersistentDataType.STRING))) {
+            pdc.remove(ArtistHandler.EDITOR_ACTIVE_KEY);
+        }
+        player.removeMetadata("evergreen_editor_active", ArtMap.instance());
+    }
+
     public void end(Player player) throws SQLException, IOException {
-        User user = Essentials.getPlugin(Essentials.class).getUser(player.getUniqueId());
-        Location location = user.getLastLocation();
         try {
-            player.teleport(player.getLocation().add(0, 0.25, 0));
-            user.setLastLocation(location);
+            // ALWAYS restore the player's real inventory first, regardless of Essentials or teleport status
             removeKit(player);
+
+            if (player != null && player.isOnline() && !player.isDead()) {
+                Location savedLastLoc = null;
+                User essUser = null;
+                if (Bukkit.getPluginManager().isPluginEnabled("Essentials")) {
+                    try {
+                        Essentials ess = Essentials.getPlugin(Essentials.class);
+                        if (ess != null) {
+                            essUser = ess.getUser(player.getUniqueId());
+                            if (essUser != null) {
+                                savedLastLoc = essUser.getLastLocation();
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                        essUser = null;
+                    }
+                }
+                try {
+                    player.teleport(player.getLocation().add(0, 0.25, 0));
+                    if (essUser != null && savedLastLoc != null) {
+                        essUser.setLastLocation(savedLastLoc);
+                    }
+                } catch (Throwable t) {
+                    ArtMap.instance().getLogger().log(Level.WARNING, "Failed to teleport player off easel cleanly.", t);
+                }
+            }
+
             easel.removeUser();
             canvas.stop();
             persistMap(true);
-            active = false;
         } catch (Exception e) {
-            player.sendMessage("Error saving painting on easel. Check logs for more details.");
+            if (player != null && player.isOnline()) {
+                player.sendMessage("Error saving painting on easel. Check logs for more details.");
+            }
             ArtMap.instance().getLogger().log(Level.SEVERE, "Error saving painting on easel.", e);
+        } finally {
+            removeKit(player);
+            clearEditorLock(player);
+            active = false;
         }
     }
 

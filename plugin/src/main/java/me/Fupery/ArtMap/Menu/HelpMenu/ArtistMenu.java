@@ -85,8 +85,9 @@ public class ArtistMenu extends ListMenu implements ChildMenu {
 				} catch (HeadFetchException ignored) {}
 			}
 
-			// Add all other artist heads
+			// Add all other artist heads (skip viewer since viewer's own head is added first)
 			for (UUID artist : artists) {
+				if (artist.equals(viewer.getUniqueId())) continue;
 				try {
 					buttons.add(new ArtworkListButton(artist, true));
 				} catch (HeadFetchException e) {
@@ -100,7 +101,9 @@ public class ArtistMenu extends ListMenu implements ChildMenu {
 			buttons.sort((o1, o2) -> o1.getItemMeta().getDisplayName().toLowerCase()
 					.compareTo(o2.getItemMeta().getDisplayName().toLowerCase()));
 
-			buttons.add(0, playerButton); // Add viewer first
+			if (playerButton != null) {
+				buttons.add(0, playerButton); // Add viewer first
+			}
 			return buttons;
 		});
 		ArtMap.instance().getScheduler().ASYNC.run(task);

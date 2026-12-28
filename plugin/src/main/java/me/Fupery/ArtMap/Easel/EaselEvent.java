@@ -2,8 +2,11 @@ package me.Fupery.ArtMap.Easel;
 
 import java.sql.SQLException;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -20,6 +23,8 @@ import me.Fupery.ArtMap.api.Exception.ArtMapException;
 import net.md_5.bungee.api.ChatColor;
 
 public final class EaselEvent {
+	private static final Set<Location> pendingMounts = ConcurrentHashMap.newKeySet();
+
 	private final Easel easel;
 	private final ClickType click;
 	private final Player player;
@@ -35,6 +40,10 @@ public final class EaselEvent {
 			Lang.NO_PERM.send(player);
 			return;
 		}
+		if (ArtMap.instance().getArtistHandler().isInOtherEditor(player)) {
+			player.sendMessage(ChatColor.RED + "Exit your current editor mode before using an easel!");
+			return;
+		}
 		if (easel.isBeingUsed()) {
 			Lang.ActionBar.ELSE_USING.send(player);
 			easel.playEffect(EaselEffect.USE_DENIED);
@@ -42,6 +51,11 @@ public final class EaselEvent {
 		}
 		if (ArtMap.instance().getPreviewManager().endPreview(player))
 			return;
+
+		Location easelKey = easel.getLocation().getBlock().getLocation();
+		if (pendingMounts.contains(easelKey)) {
+			return;
+		}
 
 		switch (click) {
 			case LEFT_CLICK:
@@ -92,42 +106,63 @@ public final class EaselEvent {
 					return;
 				}
 				map.update(player);
-				mountCanvas(itemInHand, new Canvas(map,player.getName()));
+				mountCanvas(player.getInventory().getHeldItemSlot(), itemInHand, new Canvas(map,player.getName()));
 			} else if (ArtItem.isArtwork(itemInHand)) {
+				// Atomic in-flight guard prevents rapid double-click async DB race artwork dupe
+				if (!pendingMounts.add(easelKey)) {
+					return;
+				}
+				final int heldSlot = player.getInventory().getHeldItemSlot();
+				final ItemStack expectedItem = itemInHand.clone();
+
 				// Edit an artwork on the easel
 				ArtMap.instance().getScheduler().ASYNC.run(() -> {
 					Optional<MapArt> art;
 					int id;
 					boolean unsaved;
 					try {
-						id = ItemUtils.getMapID(itemInHand).orElseThrow(()-> new ArtMapException("Artwork does not have a mapview!"));
+						id = ItemUtils.getMapID(expectedItem).orElseThrow(()-> new ArtMapException("Artwork does not have a mapview!"));
 						art = ArtMap.instance().getArtDatabase().getArtwork(id);
 						unsaved = ArtMap.instance().getArtDatabase().containsUnsavedArtwork(id);
 					} catch(Exception e) {
-						player.sendMessage("Error placing art on the Easel!");
+						pendingMounts.remove(easelKey);
+						ArtMap.instance().getScheduler().SYNC.run(() -> {
+							if (player.isOnline()) player.sendMessage("Error placing art on the Easel!");
+						});
 						ArtMap.instance().getLogger().log(Level.SEVERE, "Error placing art on easel for edit!",e );
 						return;
 					}
 					ArtMap.instance().getScheduler().SYNC.run(() -> {
-						if (art.isPresent()) {
-							if (!player.getUniqueId().equals(art.get().getArtistPlayer().getUniqueId()) && !player.hasPermission("artmap.admin")) {
-								Lang.ActionBar.NO_EDIT_PERM.send(player);
-								easel.playEffect(EaselEffect.USE_DENIED);
+						try {
+							if (!player.isOnline() || easel.isBeingUsed() || easel.getItem().getType() != Material.AIR) {
 								return;
 							}
-							try {
-								Canvas canvas = new Canvas.CanvasCopy(art.get().getMap().cloneMap(), art.get());
-								mountCanvas(itemInHand, canvas);
-							} catch (Exception e) {
-								player.sendMessage("Error placing art on the Easel!");
-								ArtMap.instance().getLogger().log(Level.SEVERE, "Error placing art on easel for edit!",e );
+							ItemStack currentInSlot = player.getInventory().getItem(heldSlot);
+							if (currentInSlot == null || currentInSlot.getAmount() < 1 || !currentInSlot.isSimilar(expectedItem)) {
+								return;
 							}
-						} else if ( unsaved ) {
-							Canvas canvas = new Canvas(id, player.getName());
-							mountCanvas(itemInHand, canvas);
-						} else {
-							Lang.ActionBar.NEED_CANVAS.send(player);
-							easel.playEffect(EaselEffect.USE_DENIED);
+							if (art.isPresent()) {
+								if (!player.getUniqueId().equals(art.get().getArtistPlayer().getUniqueId()) && !player.hasPermission("artmap.admin")) {
+									Lang.ActionBar.NO_EDIT_PERM.send(player);
+									easel.playEffect(EaselEffect.USE_DENIED);
+									return;
+								}
+								try {
+									Canvas canvas = new Canvas.CanvasCopy(art.get().getMap().cloneMap(), art.get());
+									mountCanvas(heldSlot, currentInSlot, canvas);
+								} catch (Exception e) {
+									player.sendMessage("Error placing art on the Easel!");
+									ArtMap.instance().getLogger().log(Level.SEVERE, "Error placing art on easel for edit!",e );
+								}
+							} else if ( unsaved ) {
+								Canvas canvas = new Canvas(id, player.getName());
+								mountCanvas(heldSlot, currentInSlot, canvas);
+							} else {
+								Lang.ActionBar.NEED_CANVAS.send(player);
+								easel.playEffect(EaselEffect.USE_DENIED);
+							}
+						} finally {
+							pendingMounts.remove(easelKey);
 						}
 					});
 				});
@@ -148,10 +183,13 @@ public final class EaselEvent {
 		}
 	}
 
-	private void mountCanvas(ItemStack itemInHand, Canvas canvas) {
+	private void mountCanvas(int heldSlot, ItemStack itemInHand, Canvas canvas) {
 		easel.mountCanvas(canvas);
-		ItemStack removed = itemInHand.clone();
-		removed.setAmount(1);
-		player.getInventory().removeItem(removed);
+		if (itemInHand.getAmount() > 1) {
+			itemInHand.setAmount(itemInHand.getAmount() - 1);
+			player.getInventory().setItem(heldSlot, itemInHand);
+		} else {
+			player.getInventory().setItem(heldSlot, null);
+		}
 	}
 }

@@ -115,21 +115,54 @@ class PlayerCraftListener implements RegisteredListener {
     private void onShiftClick(ItemStack artworkItem, Player player, CraftItemEvent event) {
         event.setCancelled(true);
 
-        int i = 0;
         ItemStack[] items = event.getInventory().getMatrix();
+        int minStack = Integer.MAX_VALUE;
+        int nonEmptySlots = 0;
         for (ItemStack item : items) {
-
-            if (item != null) {
-                i += item.getAmount();
+            if (item != null && item.getType() != Material.AIR) {
+                nonEmptySlots++;
+                if (item.getAmount() < minStack) {
+                    minStack = item.getAmount();
+                }
             }
         }
-        event.getInventory().setMatrix(new ItemStack[items.length]);
-        artworkItem.setAmount(i);
-        ItemUtils.giveItem(player, artworkItem);
+        if (nonEmptySlots == 0 || minStack <= 0 || minStack == Integer.MAX_VALUE) {
+            return;
+        }
+
+        int perCraft = event.getCurrentItem() != null && event.getCurrentItem().getAmount() > 0
+                ? event.getCurrentItem().getAmount()
+                : nonEmptySlots;
+        int totalProduced = minStack * perCraft;
+
+        // Decrement each used slot by minStack instead of wiping unmatched extra items
+        for (int idx = 0; idx < items.length; idx++) {
+            ItemStack item = items[idx];
+            if (item != null && item.getType() != Material.AIR) {
+                int remaining = item.getAmount() - minStack;
+                if (remaining <= 0) {
+                    items[idx] = null;
+                } else {
+                    item.setAmount(remaining);
+                }
+            }
+        }
+        event.getInventory().setMatrix(items);
+
+        // Give in legal stacks <= maxStackSize (64)
+        int maxStack = Math.max(1, artworkItem.getMaxStackSize());
+        while (totalProduced > 0) {
+            int give = Math.min(totalProduced, maxStack);
+            ItemStack stack = artworkItem.clone();
+            stack.setAmount(give);
+            ItemUtils.giveItem(player, stack);
+            totalProduced -= give;
+        }
     }
 
 	@Override
     public void unregister() {
         CraftItemEvent.getHandlerList().unregister(this);
+        InventoryClickEvent.getHandlerList().unregister(this);
     }
 }
