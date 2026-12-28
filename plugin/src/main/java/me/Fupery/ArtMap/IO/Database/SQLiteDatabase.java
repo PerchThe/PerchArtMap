@@ -16,12 +16,25 @@ public class SQLiteDatabase {
     protected final File dbFile;
     private Connection connection;
     private ReentrantLock connectionLock = new ReentrantLock(true);
+    private volatile boolean closed = false;
 
     public SQLiteDatabase(File dbFile) {
         this.dbFile = dbFile;
     }
 
+    private void logSevere(String msg, Throwable t) {
+        ArtMap plugin = ArtMap.instance();
+        if (plugin != null) {
+            plugin.getLogger().log(Level.SEVERE, msg, t);
+        } else {
+            Bukkit.getLogger().log(Level.SEVERE, "[ArtMap] " + msg, t);
+        }
+    }
+
     protected Connection getConnection() {
+        if (closed) {
+            return null;
+        }
         if (!dbFile.exists()) {
             try {
                 if (!dbFile.createNewFile()) {
@@ -29,19 +42,19 @@ public class SQLiteDatabase {
                     return null;
                 }
             } catch (IOException e) {
-                ArtMap.instance().getLogger().log(Level.SEVERE, String.format("File write error: '%s'!", dbFile.getAbsolutePath()),e);
+                logSevere(String.format("File write error: '%s'!", dbFile.getAbsolutePath()), e);
                 return null;
             }
         }
         try {
-            if (connection != null && !connection.isClosed()) {//todo
+            if (connection != null && !connection.isClosed()) {
                 return connection;
             }
             Class.forName("org.sqlite.JDBC");
             connection = DriverManager.getConnection("jdbc:sqlite:" + dbFile + "?busy_timeout=5000");
         } catch (SQLException | ClassNotFoundException e) {
             connection = null;
-			ArtMap.instance().getLogger().log(Level.SEVERE, String.format("File write error: '%s'!", dbFile.getAbsolutePath()),e);
+            logSevere(String.format("File write error: '%s'!", dbFile.getAbsolutePath()), e);
         }
         return connection;
     }
@@ -49,12 +62,13 @@ public class SQLiteDatabase {
     public void close() {
         connectionLock.lock();
         try {
+            closed = true;
             if (connection != null && !connection.isClosed()) {
                 connection.close();
             }
             connection = null;
         } catch (SQLException e) {
-            ArtMap.instance().getLogger().log(Level.WARNING, "Error closing ArtMap SQLite connection.", e);
+            logSevere("Error closing ArtMap SQLite connection.", e);
         } finally {
             connectionLock.unlock();
         }

@@ -47,7 +47,8 @@ class PlayerQuitListener implements RegisteredListener {
             event.getDrops().clear();
             if (!event.getKeepInventory()) {
                 for (ItemStack item : player.getInventory().getContents()) {
-                    if (item != null && item.getType() != Material.AIR) {
+                    if (item != null && item.getType() != Material.AIR
+                            && !item.containsEnchantment(org.bukkit.enchantments.Enchantment.VANISHING_CURSE)) {
                         event.getDrops().add(item.clone());
                     }
                 }

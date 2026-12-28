@@ -41,6 +41,9 @@ public class SQLiteTable {
             manager.getLock().lock();
             try {
                 connection = manager.getConnection();
+                if (connection == null) {
+                    throw new SQLException("ArtMap SQLite connection is closed or unavailable.");
+                }
                 statement = connection.prepareStatement(query);
                 prepare(statement);
                 result = statement.executeBatch();
@@ -64,6 +67,9 @@ public class SQLiteTable {
             manager.getLock().lock();
             try {
                 connection = manager.getConnection();
+                if (connection == null) {
+                    throw new SQLException("ArtMap SQLite connection is closed or unavailable.");
+                }
                 statement = connection.prepareStatement(query);
                 prepare(statement);
                 statement.executeUpdate();
@@ -102,6 +108,9 @@ public class SQLiteTable {
             manager.getLock().lock();
             try {
                 connection = manager.getConnection();
+                if (connection == null) {
+                    throw new SQLException("ArtMap SQLite connection is closed or unavailable.");
+                }
                 statement = connection.prepareStatement(query);
                 prepare(statement);
                 result = read(statement.executeQuery());

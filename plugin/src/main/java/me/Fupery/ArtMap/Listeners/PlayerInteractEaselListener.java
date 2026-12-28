@@ -48,6 +48,9 @@ class PlayerInteractEaselListener implements RegisteredListener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
+        if (event instanceof PlayerInteractAtEntityEvent) {
+            return;
+        }
         Player player = event.getPlayer();
         callEaselEvent(null, event.getRightClicked(), event, isSneaking(player));
         checkPreviewing(player, event);

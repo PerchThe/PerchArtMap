@@ -111,7 +111,10 @@ public class ProtocolLibReceiver extends PacketReceiver {
 
         @Override
         public void onPacketReceiving(PacketEvent event) {
-            ArtistHandler handler = ArtMap.instance().getArtistHandler();
+            ArtMap plugin = ArtMap.instance();
+            if (plugin == null || !plugin.isEnabled()) return;
+            ArtistHandler handler = plugin.getArtistHandler();
+            if (handler == null) return;
             try {
                 Player player = event.getPlayer();
                 if (!handler.containsPlayer(player)) return;
@@ -125,8 +128,9 @@ public class ProtocolLibReceiver extends PacketReceiver {
                 }
 
                 // Dispatch all Bukkit API / inventory / painting calls onto the main server thread
-                ArtMap.instance().getScheduler().SYNC.run(() -> {
-                    if (player.isOnline() && handler.containsPlayer(player)) {
+                plugin.getScheduler().SYNC.run(() -> {
+                    ArtMap activePlugin = ArtMap.instance();
+                    if (activePlugin != null && activePlugin.isEnabled() && player.isOnline() && handler.containsPlayer(player)) {
                         onPacketPlayIn(handler, player, packet);
                     }
                 });

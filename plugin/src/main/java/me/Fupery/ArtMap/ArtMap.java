@@ -205,6 +205,9 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 
 	@Override
 	public void onDisable() {
+		if (database instanceof Database db) {
+			db.cancelAutosave();
+		}
 		previewManager.endAllPreviews();
 		artistHandler.stop();
 		menuHandler.closeAll();

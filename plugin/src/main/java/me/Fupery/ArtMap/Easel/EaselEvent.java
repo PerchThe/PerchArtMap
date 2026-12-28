@@ -134,7 +134,9 @@ public final class EaselEvent {
 					}
 					ArtMap.instance().getScheduler().SYNC.run(() -> {
 						try {
-							if (!player.isOnline() || easel.isBeingUsed() || easel.getItem().getType() != Material.AIR) {
+							if (!player.isOnline() || easel.isBeingUsed() || easel.getFacing() == null
+									|| !ArtMap.instance().getEasels().containsKey(easel.getLocation())
+									|| easel.getItem().getType() != Material.AIR) {
 								return;
 							}
 							ItemStack currentInSlot = player.getInventory().getItem(heldSlot);
@@ -184,7 +186,9 @@ public final class EaselEvent {
 	}
 
 	private void mountCanvas(int heldSlot, ItemStack itemInHand, Canvas canvas) {
-		easel.mountCanvas(canvas);
+		if (!easel.mountCanvas(canvas)) {
+			return;
+		}
 		if (itemInHand.getAmount() > 1) {
 			itemInHand.setAmount(itemInHand.getAmount() - 1);
 			player.getInventory().setItem(heldSlot, itemInHand);

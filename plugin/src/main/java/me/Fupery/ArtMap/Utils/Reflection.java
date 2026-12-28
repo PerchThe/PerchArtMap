@@ -108,6 +108,9 @@ public class Reflection {
     }
 
     public byte[] getMap(MapView mapView) {
+        if (mapView == null) {
+            return new byte[128 * 128];
+        }
         byte[] colors;
 
         try {
@@ -135,14 +138,22 @@ public class Reflection {
         mapView.setCenterX(-999999);
         mapView.setCenterZ(-999999);
 
-        // Always copy the byte array so shared buffers (e.g. Map.BLANK_MAP) never alias worldMap.colors
-        byte[] copy = Arrays.copyOf(colors, colors.length);
         Object worldMap = getField(mapView, "worldMap");
+        byte[] existingColors = null;
+        String colorsField = "colors";
         try {
-            setField(worldMap, "colors", copy);
+            existingColors = (byte[]) getField(worldMap, "colors");
         } catch (NoSuchFieldException e) {
-            //Then we must be on 1.17+
-            setField(worldMap, "g", copy);
+            colorsField = "g";
+            existingColors = (byte[]) getField(worldMap, "g");
+        }
+
+        if (existingColors != null && existingColors.length == 16384 && colors.length == 16384) {
+            // Copy in-place so existing array references stay valid and shared buffers never alias
+            System.arraycopy(colors, 0, existingColors, 0, 16384);
+        } else {
+            byte[] copy = Arrays.copyOf(colors, 16384);
+            setField(worldMap, colorsField, copy);
         }
 
         mapView.setScale(MapView.Scale.FARTHEST);

@@ -78,6 +78,17 @@ final class MapTable extends SQLiteTable {
         }.execute("UPDATE " + table + " SET hash=?, map=? WHERE id=?;");
     }
 
+    void upsertMap(CompressedMap map) throws SQLException {
+        new QueuedStatement() {
+            @Override
+            protected void prepare(PreparedStatement statement) throws SQLException {
+                statement.setInt(1, map.getId());
+                statement.setInt(2, map.getHash());
+                statement.setBytes(3, map.getCompressedMap());
+            }
+        }.execute("INSERT INTO " + table + " (id, hash, map) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET hash=excluded.hash, map=excluded.map;");
+    }
+
     Optional<CompressedMap> getMap(int mapId) throws SQLException {
         return new QueuedQuery<Optional<CompressedMap>>() {
 

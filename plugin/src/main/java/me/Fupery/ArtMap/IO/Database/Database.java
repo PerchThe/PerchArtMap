@@ -123,11 +123,14 @@ public final class Database implements IDatabase {
 							|| player.hasPermission("artmap.admin")) {
 						// update
 						MapView newView = ArtMap.getMap(art.getMapId());
+						if (newView == null) {
+							throw new IOException("Cannot update artwork '" + title + "': MapView is null for map ID " + art.getMapId());
+						}
 						// Force update of map data
 						mapArt.get().getMap().setMap(ArtMap.instance().getReflection().getMap(newView), true);
 						// Update database
 						CompressedMap map = CompressedMap.compress(copy.getOriginalId(), newView);
-						maps.updateMap(map);
+						maps.upsertMap(map);
 						this.deleteInProgressArt(new Map(copy.getMapId())); // recycle the copy
 						return mapArt.get();
 					}
@@ -142,16 +145,13 @@ public final class Database implements IDatabase {
 		// new artwork
 		MapArt artwork = new MapArt(art.getMapId(), title, player.getUniqueId(),player.getName(),new Date());
 		MapView mapView = ArtMap.getMap(art.getMapId());
-		if (mapView != null) {
-			new Map(mapView).setMap(ArtMap.instance().getReflection().getMap(mapView), true);
+		if (mapView == null) {
+			throw new IOException("Cannot save artwork '" + title + "': MapView is null for map ID " + art.getMapId());
 		}
+		new Map(mapView).setMap(ArtMap.instance().getReflection().getMap(mapView), true);
 		CompressedMap map = CompressedMap.compress(mapView);
 		artworks.addArtwork(artwork);
-		if (maps.containsMap(map.getId())) {
-			maps.updateMap(map);
-		} else {
-			maps.addMap(map);
-		}
+		maps.upsertMap(map);
 		return artwork;
     }
     
@@ -309,14 +309,19 @@ public final class Database implements IDatabase {
         }
     }
 
+    public void cancelAutosave() {
+        if (this.autosaveTask != null) {
+            this.autosaveTask.cancel();
+            this.autosaveTask = null;
+        }
+    }
+
     /**
      * Prepare to close the database.
      */
     @Override
     public void close() {
-        if (this.autosaveTask != null) {
-            this.autosaveTask.cancel();
-        }
+        cancelAutosave();
         this.sqliteDatabase.close();
     }
 
@@ -359,11 +364,7 @@ public final class Database implements IDatabase {
     @Override
     public void saveInProgressArt(Map map, byte[] data) throws SQLException, IOException {
         CompressedMap compressedMap = CompressedMap.compress(map.getMapId(), data);
-        if (maps.containsMap(map.getMapId())) {
-            maps.updateMap(compressedMap);
-        } else {
-            maps.addMap(compressedMap);
-        } 
+        maps.upsertMap(compressedMap);
     }
 
     /**
@@ -428,6 +429,33 @@ public final class Database implements IDatabase {
             }
         }
         return true;
+    }
+
+    /**
+     * Strictly restore an artwork from the database, throwing on any failure instead of silently ignoring it.
+     * Used by ArtSession.start() so a failed restore can NEVER load blank pixels and overwrite SQLite.
+     */
+    public boolean restoreMapOrThrow(Map map) throws NoSuchFieldException, IllegalAccessException, SQLException, IOException {
+        if (map == null || map.getMap() == null) {
+            throw new IOException("MapView is null for Map ID:" + (map != null ? map.getMapId() : "null"));
+        }
+        Integer expectedHash = maps.getHash(map.getMapId());
+        if (expectedHash == null) {
+            return false; // Brand-new untracked canvas
+        }
+        byte[] data = map.readData();
+        int oldMapHash = Arrays.hashCode(data);
+        if (expectedHash != oldMapHash) {
+            ArtMap.instance().getLogger().warning("Map ID:" + map.getMapId() + " is corrupted! ");
+            ArtMap.instance().getLogger().warning("Repair flag set attempting to repair.");
+            Optional<CompressedMap> cMap = maps.getMap(map.getMapId());
+            if (cMap.isEmpty()) {
+                throw new IOException("Failed to repair Map ID:" + map.getMapId() + " — compressed map data missing in database.");
+            }
+            map.setMap(cMap.get().decompressMap(), true);
+            return true;
+        }
+        return false;
     }
 
     private boolean restoreMapData(Map map, boolean repair)

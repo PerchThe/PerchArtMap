@@ -101,7 +101,14 @@ public class Map {
         }
         byte[] copy = Arrays.copyOf(map, map.length);
         if (!Bukkit.isPrimaryThread()) {
-            ArtMap.instance().getScheduler().SYNC.run(() -> {
+            ArtMap plugin = ArtMap.instance();
+            if (plugin == null || !plugin.isEnabled()) {
+                return;
+            }
+            plugin.getScheduler().SYNC.run(() -> {
+                if (ArtMap.instance() == null || !ArtMap.instance().isEnabled()) {
+                    return;
+                }
                 try {
                     applyMapOnMainThread(copy, updateRenderer);
                 } catch (Throwable t) {

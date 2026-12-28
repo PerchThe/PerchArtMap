@@ -54,8 +54,9 @@ public class ArtSession implements IArtSession {
     private ItemStack[] inventory;
     private static final HashMap<UUID, ItemStack[]> artkitHotbars = new HashMap<>();
 
-    private boolean active = false;
-    private boolean dirty = true;
+    private volatile boolean active = false;
+    private final java.util.concurrent.atomic.AtomicBoolean dirty = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private final java.util.concurrent.atomic.AtomicLong saveSeq = new java.util.concurrent.atomic.AtomicLong(0L);
     private int artkitPage = 0;
 
     ArtSession(Player player, Easel easel, Map map, int yawOffset) {
@@ -71,6 +72,10 @@ public class ArtSession implements IArtSession {
     }
 
     public boolean start(Player player) throws SQLException, IOException {
+        if (map == null || map.getMap() == null) {
+            player.sendMessage("Error loading canvas! Map data is missing.");
+            return false;
+        }
         PlayerMountEaselEvent event = new PlayerMountEaselEvent(player, easel);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
@@ -83,10 +88,14 @@ public class ArtSession implements IArtSession {
         }
 
         try {
-            ArtMap.instance().getArtDatabase().restoreMap(map, true, false);
-            // CRITICAL: reload CanvasRenderer buffer AFTER restoreMap so we never overwrite a restored painting
-            // with stale/blank pre-restore pixels when persistMap(false) runs!
+            if (ArtMap.instance().getArtDatabase() instanceof me.Fupery.ArtMap.IO.Database.Database db) {
+                db.restoreMapOrThrow(map);
+            } else {
+                ArtMap.instance().getArtDatabase().restoreMap(map, true, false);
+            }
+            // CRITICAL: reload CanvasRenderer buffer AFTER restoreMap succeeds so we NEVER hold stale/blank pixels!
             canvas.loadMap();
+            dirty.set(false);
             ArtMap.instance().getScheduler().SYNC.runLater(() -> {
                 if (player.getVehicle() != null)
                     Lang.ActionBar.PAINTING.send(player);
@@ -97,29 +106,32 @@ public class ArtSession implements IArtSession {
                 addKit(player);
             }
             map.setRenderer(canvas);
-            persistMap(false);
-        } catch (NoSuchFieldException | IllegalAccessException | SQLException | IOException e) {
+            // Only write to SQLite on start if this is a brand-new untracked canvas — never overwrite an existing backup!
+            if (!ArtMap.instance().getArtDatabase().containsUnsavedArtwork(map.getMapId())) {
+                byte[] initialData = canvas.getMap();
+                map.setMap(initialData, false);
+                ArtMap.instance().getArtDatabase().saveInProgressArt(this.map, initialData);
+            }
+        } catch (Exception e) {
             removeKit(player);
             clearEditorLock(player);
             easel.removeUser();
+            event.setCancelled(true);
             if (e instanceof SQLException sqlEx) {
-                event.setCancelled(true);
                 throw sqlEx;
             }
             if (e instanceof IOException ioEx) {
-                event.setCancelled(true);
                 throw ioEx;
             }
             player.sendMessage("Error restoring painting! Check server logs for more details!");
             ArtMap.instance().getLogger().log(Level.SEVERE, "Error restoring painting on easel.", e);
-            event.setCancelled(true);
             return false;
         }
         return true;
     }
 
     void paint(ItemStack brush, Brush.BrushAction action) {
-        dirty = true;
+        dirty.set(true);
         if (currentBrush == null || !currentBrush.checkMaterial(brush)) {
             if (currentBrush != null)
                 currentBrush.clean();
@@ -275,11 +287,40 @@ public class ArtSession implements IArtSession {
 
     public synchronized void persistMap(boolean resetRenderer) throws SQLException, IOException, NoSuchFieldException,
             IllegalAccessException {
-        if (!dirty) return;
+        saveSeq.incrementAndGet();
+        boolean wasDirty = dirty.getAndSet(false);
+        if (!wasDirty) {
+            // Even if no new pixels were painted since last autosave/start, ALWAYS detach CanvasRenderer on exit!
+            if (resetRenderer) {
+                map.setRenderer(new GenericMapRenderer(canvas.getMap()));
+            }
+            return;
+        }
         byte[] mapData = canvas.getMap();
         map.setMap(mapData, resetRenderer);
         ArtMap.instance().getArtDatabase().saveInProgressArt(this.map, mapData);
-        dirty = false;
+    }
+
+    /**
+     * Main-thread autosave snapshot: updates worldMap.colors + dirty flag on the main thread
+     * (zero stale-overwrite race!) and returns pixel bytes for async SQLite persistence, or null if clean.
+     */
+    public synchronized byte[] snapshotForAutoSave() throws NoSuchFieldException, IllegalAccessException {
+        if (!active || !dirty.getAndSet(false)) {
+            return null;
+        }
+        saveSeq.incrementAndGet();
+        byte[] mapData = canvas.getMap();
+        map.setMap(mapData, false);
+        return mapData;
+    }
+
+    public long getSaveSeq() {
+        return saveSeq.get();
+    }
+
+    public Map getMap() {
+        return this.map;
     }
 
     public boolean isActive() {
@@ -291,15 +332,16 @@ public class ArtSession implements IArtSession {
     }
 
     public void setDirty(boolean dirty) {
-        this.dirty = dirty;
+        this.dirty.set(dirty);
     }
 
     void sendMap(Player player) {
-        if (dirty) map.update(player);
+        if (dirty.get()) map.update(player);
     }
 
     public void clearMap() throws NoSuchFieldException, IllegalAccessException, SQLException, IOException {
         canvas.clear();
+        dirty.set(true);
         this.persistMap(true);
     }
 

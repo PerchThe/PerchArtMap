@@ -21,19 +21,55 @@ public interface IDatabase {
     public final Runnable AUTO_SAVE = new Runnable() {
         @Override
         public void run() {
-            if (ArtMap.instance() == null || !ArtMap.instance().isEnabled()) {
+            ArtMap plugin = ArtMap.instance();
+            if (plugin == null || !plugin.isEnabled()) {
                 return;
             }
-            for (UUID uuid : new java.util.ArrayList<>(ArtMap.instance().getArtistHandler().getArtists())) {
-                try {
-                    me.Fupery.ArtMap.Painting.ArtSession session = ArtMap.instance().getArtistHandler().getCurrentSession(uuid);
-                    if (session != null && session.isActive()) {
-                        session.persistMap(false);
-                    }
-                } catch (SQLException | IOException | NoSuchFieldException | IllegalAccessException e) {
-                    ArtMap.instance().getLogger().log(Level.SEVERE,"Error saving artwork!",e);
+            // Snapshot & update worldMap on the MAIN thread (zero stale-overwrite or off-thread NMS races),
+            // then persist compressed bytes to SQLite asynchronously.
+            plugin.getScheduler().SYNC.run(() -> {
+                ArtMap activePlugin = ArtMap.instance();
+                if (activePlugin == null || !activePlugin.isEnabled()) {
+                    return;
                 }
-            }
+                record PendingAutoSave(me.Fupery.ArtMap.Painting.ArtSession session, Map map, byte[] pixels, long seq) {}
+                java.util.List<PendingAutoSave> pendingSaves = new java.util.ArrayList<>();
+                for (UUID uuid : new java.util.ArrayList<>(activePlugin.getArtistHandler().getArtists())) {
+                    try {
+                        me.Fupery.ArtMap.Painting.ArtSession session = activePlugin.getArtistHandler().getCurrentSession(uuid);
+                        if (session != null && session.isActive()) {
+                            byte[] snapshot = session.snapshotForAutoSave();
+                            if (snapshot != null) {
+                                pendingSaves.add(new PendingAutoSave(session, session.getMap(), snapshot, session.getSaveSeq()));
+                            }
+                        }
+                    } catch (Throwable e) {
+                        activePlugin.getLogger().log(Level.SEVERE, "Error snapshotting artwork for autosave!", e);
+                    }
+                }
+                if (pendingSaves.isEmpty() || !activePlugin.isEnabled()) {
+                    return;
+                }
+                activePlugin.getScheduler().ASYNC.run(() -> {
+                    for (PendingAutoSave entry : pendingSaves) {
+                        try {
+                            ArtMap p = ArtMap.instance();
+                            if (p == null || !p.isEnabled()) {
+                                return;
+                            }
+                            if (!entry.session().isActive() || entry.session().getSaveSeq() != entry.seq()) {
+                                continue; // Newer save/dismount already persisted newer pixels
+                            }
+                            p.getArtDatabase().saveInProgressArt(entry.map(), entry.pixels());
+                        } catch (SQLException | IOException e) {
+                            ArtMap p = ArtMap.instance();
+                            if (p != null) {
+                                p.getLogger().log(Level.SEVERE, "Error saving artwork during autosave!", e);
+                            }
+                        }
+                    }
+                });
+            });
         }
     };
 

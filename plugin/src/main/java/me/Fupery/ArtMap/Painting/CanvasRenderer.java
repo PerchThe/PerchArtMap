@@ -89,21 +89,21 @@ public class CanvasRenderer extends MapRenderer implements ICanvasRenderer {
 
     public byte[] getMap() {
         byte[] colours = new byte[128 * 128];
-        boolean wasActive = active.compareAndSet(true, false);
-        for (int x = 0; x < (axisLength); x++) {
-            for (int y = 0; y < (axisLength); y++) {
-
+        if (pixelBuffer == null || resolutionFactor <= 0 || axisLength <= 0) {
+            return colours;
+        }
+        for (int x = 0; x < axisLength; x++) {
+            for (int y = 0; y < axisLength; y++) {
+                byte c = pixelBuffer[x][y];
                 int ix = x * resolutionFactor;
                 int iy = y * resolutionFactor;
-
                 for (int px = 0; px < resolutionFactor; px++) {
                     for (int py = 0; py < resolutionFactor; py++) {
-                        colours[(px + ix) + ((py + iy) * 128)] = pixelBuffer[x][y];
+                        colours[(px + ix) + ((py + iy) * 128)] = c;
                     }
                 }
             }
         }
-        if (wasActive) active.set(true);
         return colours;
     }
 
