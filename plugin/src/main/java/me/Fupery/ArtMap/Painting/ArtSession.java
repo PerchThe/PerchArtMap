@@ -95,10 +95,18 @@ public class ArtSession implements IArtSession {
             }
             map.setRenderer(canvas);
             persistMap(false);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
+        } catch (NoSuchFieldException | IllegalAccessException | SQLException | IOException e) {
             removeKit(player);
             clearEditorLock(player);
             easel.removeUser();
+            if (e instanceof SQLException sqlEx) {
+                event.setCancelled(true);
+                throw sqlEx;
+            }
+            if (e instanceof IOException ioEx) {
+                event.setCancelled(true);
+                throw ioEx;
+            }
             player.sendMessage("Error restoring painting! Check server logs for more details!");
             ArtMap.instance().getLogger().log(Level.SEVERE, "Error restoring painting on easel.", e);
             event.setCancelled(true);
