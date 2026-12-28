@@ -115,7 +115,10 @@ public class CanvasRenderer extends MapRenderer implements ICanvasRenderer {
         }
     }
 
-    final private void loadMap() {
+    final void loadMap() {
+        if (resolutionFactor <= 0 || axisLength <= 0) {
+            return;
+        }
         byte[] colours = map.readData();
 
         pixelBuffer = new byte[axisLength][axisLength];

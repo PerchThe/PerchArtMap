@@ -33,16 +33,16 @@ import me.Fupery.ArtMap.IO.MapArt;
  * Database entry point for interacting with saved artwork.
  */
 public final class Database implements IDatabase {
+    private final SQLiteDatabase sqliteDatabase;
     private final ArtTable artworks;
     private final MapTable maps;
     private BukkitTask autosaveTask;
 
     public Database(Plugin plugin) throws SQLException {
-        SQLiteDatabase database;
-        database = new SQLiteDatabase(new File(plugin.getDataFolder(), "Art.db"));
-        artworks = new ArtTable(database);
-        maps = new MapTable(database);
-        database.initialize(artworks, maps);
+        this.sqliteDatabase = new SQLiteDatabase(new File(plugin.getDataFolder(), "Art.db"));
+        artworks = new ArtTable(this.sqliteDatabase);
+        maps = new MapTable(this.sqliteDatabase);
+        this.sqliteDatabase.initialize(artworks, maps);
         int delay = ArtMap.instance().getConfiguration().ARTWORK_AUTO_SAVE;
         this.autosaveTask = ArtMap.instance().getScheduler().ASYNC.runTimer(AUTO_SAVE , delay, delay);
     }
@@ -243,6 +243,13 @@ public final class Database implements IDatabase {
     }
 
     /**
+     * Retrieve the stored pixel hash for a tracked map (or null if absent).
+     */
+    public Integer getMapHash(int mapId) throws SQLException {
+        return maps.getHash(mapId);
+    }
+
+    /**
      * List artwork for the provided artist.
      * 
      * @param artist The UUID of the artisst to lookup.
@@ -307,7 +314,10 @@ public final class Database implements IDatabase {
      */
     @Override
     public void close() {
-        this.autosaveTask.cancel();
+        if (this.autosaveTask != null) {
+            this.autosaveTask.cancel();
+        }
+        this.sqliteDatabase.close();
     }
 
     //Not assuming that createMap is threadsafe

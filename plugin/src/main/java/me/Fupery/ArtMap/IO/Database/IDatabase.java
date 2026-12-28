@@ -21,9 +21,15 @@ public interface IDatabase {
     public final Runnable AUTO_SAVE = new Runnable() {
         @Override
         public void run() {
-            for (UUID uuid : ArtMap.instance().getArtistHandler().getArtists()) {
+            if (ArtMap.instance() == null || !ArtMap.instance().isEnabled()) {
+                return;
+            }
+            for (UUID uuid : new java.util.ArrayList<>(ArtMap.instance().getArtistHandler().getArtists())) {
                 try {
-                    ArtMap.instance().getArtistHandler().getCurrentSession(uuid).persistMap(false);
+                    me.Fupery.ArtMap.Painting.ArtSession session = ArtMap.instance().getArtistHandler().getCurrentSession(uuid);
+                    if (session != null && session.isActive()) {
+                        session.persistMap(false);
+                    }
                 } catch (SQLException | IOException | NoSuchFieldException | IllegalAccessException e) {
                     ArtMap.instance().getLogger().log(Level.SEVERE,"Error saving artwork!",e);
                 }

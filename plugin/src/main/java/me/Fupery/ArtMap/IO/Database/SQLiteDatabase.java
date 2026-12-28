@@ -38,12 +38,26 @@ public class SQLiteDatabase {
                 return connection;
             }
             Class.forName("org.sqlite.JDBC");
-            connection = DriverManager.getConnection("jdbc:sqlite:" + dbFile);
+            connection = DriverManager.getConnection("jdbc:sqlite:" + dbFile + "?busy_timeout=5000");
         } catch (SQLException | ClassNotFoundException e) {
             connection = null;
 			ArtMap.instance().getLogger().log(Level.SEVERE, String.format("File write error: '%s'!", dbFile.getAbsolutePath()),e);
         }
         return connection;
+    }
+
+    public void close() {
+        connectionLock.lock();
+        try {
+            if (connection != null && !connection.isClosed()) {
+                connection.close();
+            }
+            connection = null;
+        } catch (SQLException e) {
+            ArtMap.instance().getLogger().log(Level.WARNING, "Error closing ArtMap SQLite connection.", e);
+        } finally {
+            connectionLock.unlock();
+        }
     }
 
     protected void initialize(SQLiteTable... tables) throws SQLException {

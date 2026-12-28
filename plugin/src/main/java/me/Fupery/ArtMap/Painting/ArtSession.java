@@ -84,6 +84,9 @@ public class ArtSession implements IArtSession {
 
         try {
             ArtMap.instance().getArtDatabase().restoreMap(map, true, false);
+            // CRITICAL: reload CanvasRenderer buffer AFTER restoreMap so we never overwrite a restored painting
+            // with stale/blank pre-restore pixels when persistMap(false) runs!
+            canvas.loadMap();
             ArtMap.instance().getScheduler().SYNC.runLater(() -> {
                 if (player.getVehicle() != null)
                     Lang.ActionBar.PAINTING.send(player);
@@ -270,7 +273,7 @@ public class ArtSession implements IArtSession {
         }
     }
 
-    public void persistMap(boolean resetRenderer) throws SQLException, IOException, NoSuchFieldException,
+    public synchronized void persistMap(boolean resetRenderer) throws SQLException, IOException, NoSuchFieldException,
             IllegalAccessException {
         if (!dirty) return;
         byte[] mapData = canvas.getMap();
