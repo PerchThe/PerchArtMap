@@ -129,17 +129,57 @@ public class Reflection {
     }
 
     public void setWorldMap(MapView mapView, byte[] colors) throws NoSuchFieldException, IllegalAccessException {
+        if (mapView == null || colors == null) {
+            return;
+        }
         mapView.setCenterX(-999999);
         mapView.setCenterZ(-999999);
 
+        // Always copy the byte array so shared buffers (e.g. Map.BLANK_MAP) never alias worldMap.colors
+        byte[] copy = Arrays.copyOf(colors, colors.length);
         Object worldMap = getField(mapView, "worldMap");
         try {
-            setField(worldMap, "colors", colors);
+            setField(worldMap, "colors", copy);
         } catch (NoSuchFieldException e) {
             //Then we must be on 1.17+
-            setField(worldMap, "g", colors);
+            setField(worldMap, "g", copy);
         }
 
         mapView.setScale(MapView.Scale.FARTHEST);
+        markWorldMapDirty(worldMap);
+    }
+
+    private void markWorldMapDirty(Object worldMap) {
+        if (worldMap == null) {
+            return;
+        }
+        // 1. Mark full 128x128 pixel bounds dirty so viewers receive updated pixels
+        invokeHierarchyMethod(worldMap, "setColorsDirty", new Class<?>[]{int.class, int.class}, 0, 0);
+        invokeHierarchyMethod(worldMap, "setColorsDirty", new Class<?>[]{int.class, int.class}, 127, 127);
+
+        // 2. Mark SavedData dirty so Minecraft flushes map_<id>.dat to disk on save & restart!
+        if (!invokeHierarchyMethod(worldMap, "setDirty", new Class<?>[]{})) {
+            if (!invokeHierarchyMethod(worldMap, "setDirty", new Class<?>[]{boolean.class}, true)) {
+                // Obfuscated Spigot fallback (SavedData#b() -> setDirty())
+                invokeHierarchyMethod(worldMap, "b", new Class<?>[]{});
+            }
+        }
+    }
+
+    private boolean invokeHierarchyMethod(Object target, String name, Class<?>[] paramTypes, Object... args) {
+        Class<?> cls = target.getClass();
+        while (cls != null) {
+            try {
+                Method m = cls.getDeclaredMethod(name, paramTypes);
+                m.setAccessible(true);
+                m.invoke(target, args);
+                return true;
+            } catch (NoSuchMethodException e) {
+                cls = cls.getSuperclass();
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return false;
     }
 }

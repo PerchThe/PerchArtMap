@@ -96,8 +96,30 @@ public class Map {
     }
 
     public void setMap(byte[] map, boolean updateRenderer) throws NoSuchFieldException, IllegalAccessException {
-        if(this.mapView == null) {
+        if (map == null) {
+            return;
+        }
+        byte[] copy = Arrays.copyOf(map, map.length);
+        if (!Bukkit.isPrimaryThread()) {
+            ArtMap.instance().getScheduler().SYNC.run(() -> {
+                try {
+                    applyMapOnMainThread(copy, updateRenderer);
+                } catch (Throwable t) {
+                    ArtMap.instance().getLogger().log(java.util.logging.Level.SEVERE, "Failed to apply map data on main thread for Map ID:" + this.mapId, t);
+                }
+            });
+            return;
+        }
+        applyMapOnMainThread(copy, updateRenderer);
+    }
+
+    private void applyMapOnMainThread(byte[] map, boolean updateRenderer) throws NoSuchFieldException, IllegalAccessException {
+        if (this.mapView == null) {
             getMap();
+        }
+        if (this.mapView == null) {
+            ArtMap.instance().getLogger().warning("MapView is null! :: " + this.getMapId());
+            return;
         }
         ArtMap.instance().getReflection().setWorldMap(mapView, map);
         if (updateRenderer) {

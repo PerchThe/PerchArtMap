@@ -1,7 +1,9 @@
 package me.Fupery.ArtMap.Listeners;
 
-import java.util.LinkedList;
 import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.logging.Level;
 
 import org.bukkit.event.EventHandler;
@@ -13,11 +15,12 @@ import me.Fupery.ArtMap.IO.Database.Map;
 
 public class MapInitializeListener extends BukkitRunnable implements RegisteredListener {
 
-    private static final Queue<Integer> mapQueue = new LinkedList<>();
+    private static final Queue<Integer> mapQueue = new ConcurrentLinkedQueue<>();
+    private static final Set<Integer> queuedIds = ConcurrentHashMap.newKeySet();
     private static BukkitRunnable runnable = null;
 
     private synchronized void createRunner() {
-        if(runnable == null) {
+        if (runnable == null) {
             ArtMap.instance().getLogger().info("Created Artmap map initialize queue task.");
             this.runTaskTimerAsynchronously(ArtMap.instance(), 0, 20);
             runnable = this;
@@ -28,34 +31,44 @@ public class MapInitializeListener extends BukkitRunnable implements RegisteredL
     public void onMapInitialize(MapInitializeEvent event) {
         createRunner();
         Integer mapId = event.getMap().getId();
-        if(!mapQueue.contains(mapId)) { //check that we are not inserting duplicates
+        if (queuedIds.add(mapId)) { // thread-safe deduplication
             mapQueue.add(mapId);
         }
     }
 
     @Override
-    public void unregister() {
+    public synchronized void unregister() {
         MapInitializeEvent.getHandlerList().unregister(this);
+        if (runnable != null) {
+            try {
+                runnable.cancel();
+            } catch (IllegalStateException ignored) {}
+            runnable = null;
+        }
+        mapQueue.clear();
+        queuedIds.clear();
     }
 
     @Override
     public void run() {
         int stop = 0;
-        while (!mapQueue.isEmpty()) {
-            Integer mapId = mapQueue.poll();
-            if(mapId == null) {
-                return; //this shouldn't happen but lets be safe
-            }
+        Integer mapId;
+        while ((mapId = mapQueue.poll()) != null) {
+            queuedIds.remove(mapId);
             try {
                 stop = 0;
-                if (!ArtMap.instance().getArtDatabase().containsArtwork(mapId))
+                if (ArtMap.instance() == null || !ArtMap.instance().isEnabled()) {
                     return;
+                }
+                if (!ArtMap.instance().getArtDatabase().containsArtwork(mapId)) {
+                    continue; // Do not abort queue when a vanilla map initializes!
+                }
                 stop = 1;
                 Map map = new Map(mapId);
                 stop = 2;
                 ArtMap.instance().getArtDatabase().restoreMap(map, true, false);
             } catch (Exception e) {
-                ArtMap.instance().getLogger().log(Level.SEVERE, "Error with map restore! Stop="+stop, e);
+                ArtMap.instance().getLogger().log(Level.SEVERE, "Error with map restore! Stop=" + stop, e);
             }
         }
     }
