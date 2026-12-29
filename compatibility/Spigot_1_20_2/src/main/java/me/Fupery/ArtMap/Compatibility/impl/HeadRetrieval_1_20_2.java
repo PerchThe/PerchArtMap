@@ -24,15 +24,15 @@ public class HeadRetrieval_1_20_2 implements IHeadsRetriever {
 
     @Override
     public Optional<TextureData> getTextureData(OfflinePlayer player) {
-        ItemStack head = new ItemStack(Material.PLAYER_HEAD, 1);
-		SkullMeta meta = (SkullMeta) head.getItemMeta();
-        meta.setOwningPlayer(player);
-        meta.setDisplayName(player.getName());
-        head.setItemMeta(meta);
-        PlayerProfile profile = meta.getOwnerProfile();
+        // Only read skin textures directly from online players to avoid triggering unthrottled
+        // async Mojang session API lookups (HTTP 429 storms on Paper/26.x) via SkullMeta.setOwningPlayer.
+        if (player == null || !player.isOnline() || !(player instanceof org.bukkit.entity.Player online)) {
+            return Optional.empty();
+        }
+        PlayerProfile profile = online.getPlayerProfile();
         if (profile != null && profile.getTextures() != null && !profile.getTextures().isEmpty() && profile.getTextures().getSkin() != null) {
             PlayerTextures textures = profile.getTextures();
-            return Optional.of(new TextureData(player.getName(), textures.getSkin().toString(), HeadCacheType.URL));
+            return Optional.of(new TextureData(online.getName(), textures.getSkin().toString(), HeadCacheType.URL));
         }
         return Optional.empty();
     }

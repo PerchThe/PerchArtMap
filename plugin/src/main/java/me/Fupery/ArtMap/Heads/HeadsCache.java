@@ -197,7 +197,11 @@ public class HeadsCache {
 			SkullMeta headmeta = (SkullMeta) head.getItemMeta();
 			OfflinePlayer player = ArtMap.instance().getServer().getOfflinePlayer(playerId);
 			if(player.hasPlayedBefore()) {
-				headmeta.setOwningPlayer(player);
+				// Avoid triggering Paper's async Mojang profile download (HTTP 429 storm) for uncached
+				// offline players when headFetchMojang is disabled.
+				if (player.isOnline() || plugin.getConfiguration().HEAD_FETCH_MOJANG) {
+					headmeta.setOwningPlayer(player);
+				}
 				headmeta.setDisplayName(player.getName());
 				head.setItemMeta(headmeta);
 			}
