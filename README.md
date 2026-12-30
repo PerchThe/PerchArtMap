@@ -1,24 +1,24 @@
-![ArtMap](http://puu.sh/kRWAF/2c81256338.jpg)
+# ArtMap for Paper and Purpur 26.3+
 
-### 1.21.0 Support
+Players can paint on 32×32 and 64×64 canvases. Minecraft displays each painting on one map.
 
-Requires the latest development build of ProtocolLib.  The paintbrush for saving artwork will not work till
-AnvilGUI is updated.
+## Installation
 
-### Supported Versions
+Use Java 25 with Paper or Purpur 26.3 and a matching ProtocolLib Paper build that supports the PUNCH and ATTACK packets. Later Minecraft releases need compatible server and ProtocolLib builds.
 
-* Spigot/Paper 1.20.6, 1.19, 1.18.1, 1.17.1, 1.16.1,  1.15.2, 1.14.4, 1.13.2 - Master Branch
-* Spigot/Paper 1.8.8 - 1.12.2 - 1.12 Branch
+* WorldGuard and GriefPrevention are optional. Install WorldEdit when using WorldGuard.
+* EssentialsX is optional. Its plugin name is `Essentials`. Give artists `artmap.prevent.afk` to prevent entering AFK while painting. The previous `artmap.ignore.afk` permission also works.
+* Keep just one ArtMap JAR in the server plugins directory and restart the server.
 
-### Downloads
+Back up the ArtMap folder and world together while the server is stopped. On the same world, keep the existing database and Minecraft map files. Existing 32×32 paintings need no conversion. To move paintings into another world, use `/art export` on the source server and `/art import` at the destination. Copying Art.db alone leaves the world's corresponding maps behind.
 
-<a href="https://gitlab.com/BlockStack/ArtMap/-/packages">
-<img src="/uploads/1507dccfd03a212b8544848cd49a24ad/image.png"/></a>
+## Canvases
 
-* Downloads are available on the releases page in gitlab.
-* Downloads are now availble for 3 different JDKs. Use the version that matches the JDL you are using. 
-  * 1.13-1.19 - Use the JDK17 version.
-  * 1.20+ - Use the JDK21 version.
+Put leather in the four corners and an empty map in the center. Fill the remaining four slots with emeralds for a regular Canvas or diamonds for Canvas (64x64). Both sizes share one set of titles. Use a new title when saving an edited copy.
+
+## Building
+
+Open the root pom.xml in IntelliJ with JDK 25 or run `mvn clean verify` from the repository root with Maven 3.9. Install the shaded `plugin/target/ArtMap-<version>.jar`. The plugin includes ArtMap's API and cursor tables. The server supplies the plugin dependencies at runtime.
 
 ### Features
 
@@ -27,10 +27,10 @@ AnvilGUI is updated.
 * Asynchronous protocol handling
 * List & preview system to view artworks
 
-### Permissions Nodes
+### Permission nodes
 
 * artmap.artist - allows players to use artmap
-* artmap.admin - grants administrative override/deletion priveleges
+* artmap.admin - grants administrative override/deletion privileges
 * artmap.artkit - Will give players access to all dyes when seated at an easel and the config option forceartkit is set to true.
 
 ## Move to Gitlab

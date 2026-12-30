@@ -26,15 +26,8 @@ cache:
 # Build
 ################################################################################################
 
-# 1.18
-.jdk17:
-  image: maven:3.9-eclipse-temurin-17
-  variables:
-    MAVEN_CLI_OPTS: "--batch-mode --errors --fail-at-end --show-version -DinstallAtEnd=true -DdeployAtEnd=true -DskipTests -Dmaven.test.skip=true"
-
-# 1.20.5+
-.jdk21:
-  image: maven:3.9-eclipse-temurin-21
+.jdk25:
+  image: maven:3.9-eclipse-temurin-25
 
 #use maven verify we don't need to pollute the cache with the build artifacts
 .build:
@@ -52,11 +45,8 @@ cache:
         - plugin/target/surefire-reports/TEST-*.xml
         - plugin/target/failsafe-reports/TEST-*.xml
 
-build:jdk17:
-  extends: [.jdk17, .build]
-
-build:jdk21:
-  extends: [.jdk21, .build]
+build:jdk25:
+  extends: [.jdk25, .build]
 
 coverage:
   stage: coverage
@@ -64,7 +54,7 @@ coverage:
   script:
     # convert report from jacoco to cobertura, using relative project path
     - python /opt/cover2cover.py plugin/target/site/jacoco/jacoco.xml $CI_PROJECT_DIR/plugin/src/main/java/ > plugin/target/site/cobertura.xml
-  needs: ["build:jdk21"]
+  needs: ["build:jdk25"]
   artifacts:
     reports:
       coverage_report:
@@ -82,17 +72,11 @@ coverage:
   only:
     - master
 
-publish:jdk17:
+publish:jdk25:
   extends: .publish
-  needs: ["release:generate-release","build:jdk17"]
+  needs: ["release:generate-release","build:jdk25"]
   variables:
-    JDK: "JDK17"
-
-publish:jdk21:
-  extends: .publish
-  needs: ["release:generate-release","build:jdk21"]
-  variables:
-    JDK: "JDK21"
+    JDK: "JDK25"
 
 ################################################################################################
 # Integration - Just some debugging for now - Intention is to use docker and test startup on various MC versions
@@ -100,7 +84,7 @@ publish:jdk21:
 
 integration:
   stage: integration
-  needs: ["build:jdk21"]
+  needs: ["build:jdk25"]
   script:
     - echo $NEXT_VERSION
     - echo $CURRENT_VERSION
@@ -112,9 +96,9 @@ integration:
 #Updates POM versions to keep them in line with the release
 #Only pushes if there are changes
 release:maven-release:
-  extends: .jdk21
+  extends: .jdk25
   stage: release
-  needs: ["release:generate-release","publish:jdk17","release:tag"]
+  needs: ["release:generate-release","release:tag"]
   variables:
     COMMIT_MESSAGE: "chore(release): [skip ci] Release ${NEXT_VERSION}"
   before_script:
@@ -156,6 +140,6 @@ release:generate-release:
 release:tag:
   stage: release
   extends: release:generate-release
-  needs: ["publish:jdk17","publish:jdk21"]
+  needs: ["publish:jdk25"]
   script:
     - semantic-release

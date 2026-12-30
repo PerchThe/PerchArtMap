@@ -16,9 +16,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.map.MapView;
-import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.plugin.java.JavaPluginLoader;
 
 import me.Fupery.ArtMap.Command.CommandHandler;
 import me.Fupery.ArtMap.Compatibility.CompatibilityManager;
@@ -42,20 +40,18 @@ import me.Fupery.ArtMap.api.IArtMap;
 import me.Fupery.ArtMap.api.Colour.Palette;
 import me.Fupery.ArtMap.api.Config.Configuration;
 import me.Fupery.ArtMap.api.Config.Lang;
-import me.Fupery.ArtMap.api.Utils.VersionHandler;
 
 public class ArtMap extends JavaPlugin implements IArtMap {
 
 	private static ArtMap pluginInstance = null;
 	private MenuHandler menuHandler;
 	private ArtistHandler artistHandler;
-	private VersionHandler bukkitVersion;
 	private Scheduler scheduler;
 	private IDatabase database;
 	private RecipeLoader recipeLoader;
 	private CompatibilityManager compatManager;
 	private ProtocolHandler protocolHandler;
-	private PixelTableManager pixelTable;
+	private final java.util.Map<Integer, PixelTableManager> tables = new java.util.HashMap<>();
 	private Configuration config;
 	private EventManager eventManager;
 	private PreviewManager previewManager;
@@ -88,10 +84,6 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 
 	public ArtistHandler getArtistHandler() {
 		return this.artistHandler;
-	}
-
-	public VersionHandler getBukkitVersion() {
-		return this.bukkitVersion;
 	}
 
 	public RecipeLoader getRecipeLoader() {
@@ -131,7 +123,11 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 	}
 
 	public PixelTableManager getPixelTable() {
-		return this.pixelTable;
+		return tables.get(32);
+    }
+
+    public PixelTableManager getPixelTable(int width) {
+        return java.util.Objects.requireNonNull(tables.get(width), "Missing pixel table for " + width);
 	}
 
 	public HeadsCache getHeadsCache() {
@@ -151,12 +147,6 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 		easels = new ConcurrentHashMap<>();
 	}
 
-	//Testing constructor
-	public ArtMap(JavaPluginLoader loader, PluginDescriptionFile description, File dataFolder, File file) {
-		super(loader,description,dataFolder,file);
-		easels = new ConcurrentHashMap<>();
-	}
-
 	@Override
 	public void onEnable() {
 		try {
@@ -166,25 +156,31 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 			Lang.load(this, config);
 			reflection = new Reflection();
 			scheduler = new Scheduler(this);
-			bukkitVersion = new VersionHandler(this);
 			compatManager = new CompatibilityManager(this);
 			protocolHandler = new ProtocolHandler();
 			artistHandler = new ArtistHandler();
 			dyePalette = compatManager.getPalette();
 			database = new Database(this);
 			dbUpgradeNeeded = this.checkIfDatabaseUpgradeNeeded();
-			this.getLogger().info(" MC version: " + bukkitVersion.toString() ) ;
-			if ((pixelTable = PixelTableManager.buildTables(this)) == null) {
-				getLogger().warning(Lang.INVALID_DATA_TABLES.get());
-				getPluginLoader().disablePlugin(this);
-				return;
-			}
-			if (!recipesLoaded) {
+			this.getLogger().info(" MC version: " + Bukkit.getMinecraftVersion() ) ;
+			for (int width : new int[]{32, 64}) {
+                PixelTableManager table = PixelTableManager.buildTables(this, 128 / width);
+                if (table == null || table.getYawBounds().length != width + 1
+                        || table.getPitchBounds().length < width)
+                    throw new IllegalStateException("Invalid coordinate table for " + width);
+                for (Object column : table.getPitchBounds()) {
+                    if (!(column instanceof float[] bounds) || bounds.length != width + 1)
+                        throw new IllegalStateException("Invalid pitch bounds for " + width);
+                }
+                tables.put(width, table);
+            }
+            getLogger().info("Canvas grids loaded: 32, 64");
+            if (!recipesLoaded) {
 				recipeLoader = new RecipeLoader(this, config);
 				recipeLoader.loadRecipes();
 				recipesLoaded = true;
 			}
-			eventManager = new EventManager(this, bukkitVersion);
+			eventManager = new EventManager(this);
 			previewManager = new PreviewManager();
 			menuHandler = new MenuHandler(this);
 			PluginCommand artCommand = getCommand("art");
@@ -192,14 +188,14 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 				artCommand.setExecutor(new CommandHandler());
 			} else {
 				getLogger().severe("Failed to bind /art or /artmap! Disabling...");
-				getPluginLoader().disablePlugin(this);
+				getServer().getPluginManager().disablePlugin(this);
 				return;
 			}
 			// load the artist button cache
 			headsCache = new HeadsCache(this);
 		} catch( Exception e ) {
 			getLogger().log(Level.SEVERE,"Failure",e);
-			getPluginLoader().disablePlugin(this);
+			getServer().getPluginManager().disablePlugin(this);
 		}
 	}
 
@@ -208,11 +204,11 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 		if (database instanceof Database db) {
 			db.cancelAutosave();
 		}
-		previewManager.endAllPreviews();
-		artistHandler.stop();
-		menuHandler.closeAll();
-		eventManager.unregisterAll();
-		database.close();
+		if (previewManager != null) previewManager.endAllPreviews();
+		if (artistHandler != null) artistHandler.stop();
+		if (menuHandler != null) menuHandler.closeAll();
+		if (eventManager != null) eventManager.unregisterAll();
+		if (database != null) database.close();
 //        recipeLoader.unloadRecipes();
 		reloadConfig();
 		pluginInstance = null;

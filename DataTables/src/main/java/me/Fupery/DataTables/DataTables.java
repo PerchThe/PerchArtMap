@@ -10,8 +10,7 @@ public class DataTables {
 
         PixelTable pixelTable;
 
-        if (resolutionFactor == 1
-                || resolutionFactor == 2
+        if (resolutionFactor == 2
                 || resolutionFactor == 4) {
 
             String fileName = String.format("/table_%s.dat", resolutionFactor);

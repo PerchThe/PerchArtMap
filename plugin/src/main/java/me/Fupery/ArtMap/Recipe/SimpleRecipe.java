@@ -22,7 +22,7 @@ public abstract class SimpleRecipe {
 	private String name;
 
 	public SimpleRecipe(String name) {
-		this.name = name;
+		this.name = name.toLowerCase(java.util.Locale.ROOT);
 	}
 
 	public String getName() {
@@ -63,7 +63,7 @@ public abstract class SimpleRecipe {
         public Recipe toBukkitRecipe(ItemStack result) {
 			NamespacedKey key = new NamespacedKey(ArtMap.instance(), this.getName());
 			ShapedRecipe recipe = new ShapedRecipe(key, result);
-            recipe.shape(shape);
+            recipe.shape(java.util.Arrays.stream(shape).map(row -> row.replace('*', ' ')).toArray(String[]::new));
             for (Entry<Character,Ingredient> ent : items.entrySet()) {
                 Ingredient item = ent.getValue();
 				recipe.setIngredient(ent.getKey(), item.getMaterial());

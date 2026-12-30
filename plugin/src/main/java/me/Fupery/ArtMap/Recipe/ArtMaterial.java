@@ -8,7 +8,7 @@ import me.Fupery.ArtMap.api.Config.Lang;
 
 public enum ArtMaterial {
 
-	EASEL, CANVAS, MAP_ART, PAINT_BRUSH, COMPASS, COAL, FEATHER, PAINTBUCKET, SPONGE;
+	EASEL, CANVAS, CANVAS64, MAP_ART, PAINT_BRUSH, COMPASS, COAL, FEATHER, PAINTBUCKET, SPONGE;
 
     private CustomItem artItem;
 
@@ -16,9 +16,12 @@ public enum ArtMaterial {
         EASEL.artItem = new ArtItem.CraftableItem("EASEL", Material.ARMOR_STAND, ArtItem.EASEL_KEY)
 				.name(Lang.RECIPE_EASEL_NAME).tooltip(Lang.Array.RECIPE_EASEL);
 
-        CANVAS.artItem = new ArtItem.CraftableItem("CANVAS", Material.PAPER, ArtItem.CANVAS_KEY)
+        CANVAS.artItem = new ArtItem.CanvasItem("CANVAS", 32)
 				.name(Lang.RECIPE_CANVAS_NAME)
 				.tooltip(Lang.Array.RECIPE_CANVAS);
+
+        CANVAS64.artItem = new ArtItem.CanvasItem("CANVAS64", 64)
+                .name("Canvas (64x64)").tooltip(Lang.Array.RECIPE_CANVAS);
 
         MAP_ART.artItem = new ArtItem.ArtworkItem(-1, "Artwork", null, null);
 
@@ -57,6 +60,14 @@ public enum ArtMaterial {
 
     public static ArtItem.ArtworkItem getMapArt(int id, String title, String playerName, String date) {
         return new ArtItem.ArtworkItem(id, title, playerName, date);
+    }
+
+    public int canvasWidth() {
+        return switch (this) {
+            case CANVAS -> 32;
+            case CANVAS64 -> 64;
+            default -> 0;
+        };
     }
 
     public Material getType() {

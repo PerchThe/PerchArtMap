@@ -154,7 +154,7 @@ class PlayerInteractEaselListener implements RegisteredListener {
 
     /** Check if the event is interacting with a easel sign.  Cancel the event if it is  */
     private boolean checkEaselSignEvent(Block block, Cancellable event) {
-        if (block.getType() == ArtMap.instance().getBukkitVersion().getVersion().getWallSign()) {
+        if (block.getType() == org.bukkit.Material.OAK_WALL_SIGN) {
             Sign sign = ((Sign) block.getState());
 
             if (sign.getLine(3).equals(EaselPart.ARBITRARY_SIGN_ID)) {

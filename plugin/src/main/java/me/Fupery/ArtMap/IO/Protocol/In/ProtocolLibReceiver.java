@@ -25,14 +25,16 @@ import static me.Fupery.ArtMap.IO.Protocol.In.Packet.ArtistPacket.PacketInteract
 public class ProtocolLibReceiver extends PacketReceiver {
 
     private final Map<UUID, Long> lastUseEntity = new ConcurrentHashMap<>();
-    private PacketType leftClickType;
+    private final PacketType leftClickType;
+    private final PacketType attack;
 
     public ProtocolLibReceiver() {
-        // Dynamically resolve PUNCH (1.20.3+) or ARM_ANIMATION (Older versions)
+        // ProtocolLib exposes the 26.x packet constants in its Paper build.
         try {
             leftClickType = (PacketType) PacketType.Play.Client.class.getField("PUNCH").get(null);
-        } catch (Exception e) {
-            leftClickType = PacketType.Play.Client.ARM_ANIMATION;
+            attack = (PacketType) PacketType.Play.Client.class.getField("ATTACK").get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Install the ProtocolLib Paper build for your Minecraft version", e);
         }
         registerListeners(ArtMap.instance());
     }
@@ -46,10 +48,10 @@ public class ProtocolLibReceiver extends PacketReceiver {
 
         List<PacketType> types = new ArrayList<>();
         types.add(PacketType.Play.Client.LOOK);
+        types.add(PacketType.Play.Client.POSITION_LOOK);
+        types.add(attack);
         types.add(PacketType.Play.Client.USE_ENTITY);
-        if (leftClickType != null) {
-            types.add(leftClickType);
-        }
+        types.add(leftClickType);
 
         options.types(types.toArray(new PacketType[0]));
         ProtocolLibrary.getProtocolManager().addPacketListener(new DefaultPacketAdapter(options));
@@ -74,11 +76,15 @@ public class ProtocolLibReceiver extends PacketReceiver {
         long now = System.currentTimeMillis();
         UUID playerId = player.getUniqueId();
 
-        if (packet.getType() == PacketType.Play.Client.LOOK) {
+        if (packet.getType() == attack) {
+            lastUseEntity.put(playerId, now);
+            return new PacketInteract(InteractType.ATTACK);
+        }
+        if (packet.getType() == PacketType.Play.Client.LOOK || packet.getType() == PacketType.Play.Client.POSITION_LOOK) {
             return new ArtistPacket.PacketLook(packet.getFloat().readSafely(0), packet.getFloat().readSafely(1));
 
         } else if (packet.getType() == PacketType.Play.Client.USE_ENTITY) {
-            // Clients send USE_ENTITY BEFORE ARM_ANIMATION when clicking an entity.
+            // Clients send USE_ENTITY before PUNCH when clicking an entity.
             // Inspect the actual EntityUseAction so ATTACK vs INTERACT is always accurate.
             lastUseEntity.put(playerId, now);
             EnumWrappers.EntityUseAction action = readEntityUseAction(packet);
@@ -88,7 +94,7 @@ public class ProtocolLibReceiver extends PacketReceiver {
             return new PacketInteract(InteractType.INTERACT);
 
         } else if (packet.getType() == leftClickType) {
-            // Suppress the trailing ARM_ANIMATION / PUNCH that follows USE_ENTITY on the same click
+            // Suppress the trailing PUNCH that follows USE_ENTITY on the same click
             Long lastUse = lastUseEntity.get(playerId);
             if (lastUse != null && (now - lastUse) < 50L) {
                 return null;

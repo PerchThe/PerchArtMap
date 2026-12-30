@@ -78,15 +78,31 @@ final class MapTable extends SQLiteTable {
         }.execute("UPDATE " + table + " SET hash=?, map=? WHERE id=?;");
     }
 
-    void upsertMap(CompressedMap map) throws SQLException {
-        new QueuedStatement() {
-            @Override
-            protected void prepare(PreparedStatement statement) throws SQLException {
-                statement.setInt(1, map.getId());
-                statement.setInt(2, map.getHash());
-                statement.setBytes(3, map.getCompressedMap());
+    // Never upsert a missing draft, change its grid, or overwrite a published map.
+    void updateDraft(int id, byte[] pixels, int width) throws SQLException, java.io.IOException {
+        manager.getLock().lock();
+        try {
+            CompressedMap previous = getMap(id).orElseThrow(() -> new java.io.IOException("Missing draft " + id));
+            var image = previous.verifiedImage();
+            if (image.width() != width) throw new java.io.IOException("Resolution changed for map " + id);
+            CompressedMap next = CompressedMap.compress(id, pixels, width);
+            try (var connection = manager.getConnection()) {
+                if (connection == null) throw new SQLException("Database unavailable");
+                try (var stmt = connection.prepareStatement(
+                        "UPDATE maps SET hash=?, map=? WHERE id=? AND hash=? AND map=? " +
+                        "AND NOT EXISTS (SELECT 1 FROM artworks WHERE id=?)")) {
+                    stmt.setInt(1, next.getHash());
+                    stmt.setBytes(2, next.getCompressedMap());
+                    stmt.setInt(3, id);
+                    stmt.setInt(4, previous.getHash());
+                    stmt.setBytes(5, previous.getCompressedMap());
+                    stmt.setInt(6, id);
+                    if (stmt.executeUpdate() != 1) throw new SQLException("Stale or published draft " + id);
+                }
             }
-        }.execute("INSERT INTO " + table + " (id, hash, map) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET hash=excluded.hash, map=excluded.map;");
+        } finally {
+            manager.getLock().unlock();
+        }
     }
 
     Optional<CompressedMap> getMap(int mapId) throws SQLException {

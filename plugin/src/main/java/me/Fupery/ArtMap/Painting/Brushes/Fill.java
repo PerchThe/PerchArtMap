@@ -91,7 +91,7 @@ public class Fill extends Brush {
 
             if (x < 0 || y < 0 || x >= axisLength || y >= axisLength) continue;
             if (coloured[x][y]) continue;
-            if (getPixelBuffer()[x][y] != sourceColour) continue;
+            if (getPixel(x, y) != sourceColour) continue;
 
             addPixel(x, y, newColour);
             coloured[x][y] = true;

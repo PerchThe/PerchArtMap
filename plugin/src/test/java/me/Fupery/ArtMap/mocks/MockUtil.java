@@ -214,10 +214,13 @@ public class MockUtil {
 
         //this.mockScheduler = mockBukkitScheduler;
         this.mockServer = mockServer;
-        try {
-            Bukkit.setServer(mockServer);
-        } catch ( UnsupportedOperationException e ) {
-            //eat this the server is all ready set.
+        if (Bukkit.getServer() == null) {
+            try {
+                Bukkit.setServer(mockServer);
+            } catch (java.util.NoSuchElementException missingBuildInfo) {
+                // Paper logs its build after setting the server. API-only tests lack the server provider.
+                if (Bukkit.getServer() != mockServer) throw missingBuildInfo;
+            }
         }
         return this;
     }

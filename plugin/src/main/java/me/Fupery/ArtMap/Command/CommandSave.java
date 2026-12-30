@@ -63,9 +63,8 @@ class CommandSave extends AsyncCommand {
             }
             try {
                 me.Fupery.ArtMap.Painting.ArtSession activeSession = ArtMap.instance().getArtistHandler().getCurrentSession(player);
-                if (activeSession != null) {
-                    activeSession.persistMap(false);
-                }
+                if (activeSession == null || !activeSession.isActive()) return;
+                activeSession.persistMap(false);
                 Canvas canvas = Canvas.getCanvas(easel.getItem()).orElseThrow(()-> new ArtMapException("Could not retrieve canvas!"));
                 MapArt art1 = ArtMap.instance().getArtDatabase().saveArtwork(canvas, title, player);
                 easel.playEffect(EaselEffect.SAVE_ARTWORK);

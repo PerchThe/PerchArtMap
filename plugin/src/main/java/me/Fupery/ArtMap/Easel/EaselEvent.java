@@ -75,7 +75,8 @@ public final class EaselEvent {
 							Lang.ERROR_ON_EASEL.send(player);
 						}
 					} catch (Exception e) {
-						ArtMap.instance().getLogger().log(Level.SEVERE, "Failure having player mount the Easel!", e);
+						Lang.ERROR_ON_EASEL.send(player);
+                        ArtMap.instance().getLogger().log(Level.SEVERE, "Failure having player mount the Easel!", e);
 					}
 					return;
 				} else if (easel.getItem().getType() != Material.AIR) {
@@ -90,24 +91,19 @@ public final class EaselEvent {
 				ItemStack itemInHand = player.getInventory().getItemInMainHand();
 				ArtMaterial material = ArtMaterial.getCraftItemType(itemInHand);
 
-				if (material == ArtMaterial.CANVAS) {
-					// Mount a canvas on the easel
-					Map map = null;
-					try {
-						map = ArtMap.instance().getArtDatabase().createMap();
-					} catch (NoSuchFieldException | IllegalAccessException e) {
-						player.sendMessage(
-							ChatColor.RED + " Severe Error.  Pleae contact a server Admin! " + ChatColor.RESET);
-						ArtMap.instance().getLogger().log(Level.SEVERE, "Error creating map!", e);
-					}
-				if (map == null) {
-					player.sendMessage(
-							ChatColor.RED + " Severe Error.  Pleae contact a server Admin! " + ChatColor.RESET);
-					return;
-				}
-				map.update(player);
-				mountCanvas(player.getInventory().getHeldItemSlot(), itemInHand, new Canvas(map,player.getName()));
-			} else if (ArtItem.isArtwork(itemInHand)) {
+				if (material != null && material.canvasWidth() > 0) {
+                    try {
+                        var db = ArtMap.instance().getArtDatabase();
+                        Map map = db.createMap();
+                        if (map == null) throw new java.io.IOException("No canvas world");
+                        db.initializeDraft(map, map.readData(), material.canvasWidth());
+                        map.update(player);
+                        mountCanvas(player.getInventory().getHeldItemSlot(), itemInHand, new Canvas(map, player.getName()));
+                    } catch (Exception e) {
+                        Lang.ERROR_ON_EASEL.send(player);
+                        ArtMap.instance().getLogger().log(Level.SEVERE, "Error creating canvas", e);
+                    }
+                } else if (ArtItem.isArtwork(itemInHand)) {
 				// Atomic in-flight guard prevents rapid double-click async DB race artwork dupe
 				if (!pendingMounts.add(easelKey)) {
 					return;

@@ -2,8 +2,6 @@ package me.Fupery.ArtMap.IO.Database;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.sql.SQLException;
 import java.text.MessageFormat;
 import java.util.Arrays;
@@ -25,7 +23,6 @@ import me.Fupery.ArtMap.api.Config.Lang;
 import me.Fupery.ArtMap.api.Exception.DuplicateArtworkException;
 import me.Fupery.ArtMap.api.Exception.PermissionException;
 import me.Fupery.ArtMap.Easel.Canvas;
-import me.Fupery.ArtMap.Easel.Canvas.CanvasCopy;
 import me.Fupery.ArtMap.IO.CompressedMap;
 import me.Fupery.ArtMap.IO.MapArt;
 
@@ -80,7 +77,7 @@ public final class Database implements IDatabase {
      */
     @Override
     public boolean containsUnsavedArtwork(int id) throws SQLException {
-        return maps.containsMap(id);
+        return maps.containsMap(id) && !artworks.getArtwork(id).isPresent();
     }
 
     /**
@@ -96,8 +93,7 @@ public final class Database implements IDatabase {
     }
 
     /**
-     * Save a completed piece of art. This method will also update a previous piece
-     * of art if the title matches the previous piece.
+     * Publish a verified draft under an unused title.
      * 
      * @param art    The artwork to save.
      * @param title  The title to the artwork to save.
@@ -111,50 +107,26 @@ public final class Database implements IDatabase {
      * @throws NoSuchFieldException
      */
     @Override
-    public MapArt saveArtwork(Canvas art, String title, Player player) throws DuplicateArtworkException,
+    public synchronized MapArt saveArtwork(Canvas art, String title, Player player) throws DuplicateArtworkException,
             PermissionException, SQLException, IOException, NoSuchFieldException, IllegalAccessException {
-		// handle update case or all ready used name
-		Optional<MapArt> mapArt = this.getArtwork(title);
-		if (mapArt.isPresent()) { // same name
-			if (art instanceof Canvas.CanvasCopy) {
-				CanvasCopy copy = CanvasCopy.class.cast(art);
-				if (copy.getOriginalId() == mapArt.get().getMapId()) {
-					if (mapArt.get().getArtist().equals(player.getUniqueId()) || player.isOp()
-							|| player.hasPermission("artmap.admin")) {
-						// update
-						MapView newView = ArtMap.getMap(art.getMapId());
-						if (newView == null) {
-							throw new IOException("Cannot update artwork '" + title + "': MapView is null for map ID " + art.getMapId());
-						}
-						// Force update of map data
-						mapArt.get().getMap().setMap(ArtMap.instance().getReflection().getMap(newView), true);
-						// Update database
-						CompressedMap map = CompressedMap.compress(copy.getOriginalId(), newView);
-						maps.upsertMap(map);
-						this.deleteInProgressArt(new Map(copy.getMapId())); // recycle the copy
-						return mapArt.get();
-					}
-                    throw new PermissionException(Lang.NO_PERM.get());
-				} else {
-                    throw new DuplicateArtworkException(Lang.TITLE_USED.get());
-                }
-			} else {
-				throw new DuplicateArtworkException(Lang.TITLE_USED.get());
-			}
-		}
-		// new artwork
-		MapArt artwork = new MapArt(art.getMapId(), title, player.getUniqueId(),player.getName(),new Date());
-		MapView mapView = ArtMap.getMap(art.getMapId());
-		if (mapView == null) {
-			throw new IOException("Cannot save artwork '" + title + "': MapView is null for map ID " + art.getMapId());
-		}
-		new Map(mapView).setMap(ArtMap.instance().getReflection().getMap(mapView), true);
-		CompressedMap map = CompressedMap.compress(mapView);
-		artworks.addArtwork(artwork);
-		maps.upsertMap(map);
-		return artwork;
+        // Editing a published artwork always works on a fresh ID. Preserve the archive.
+        if (getArtwork(title).isPresent()) {
+            throw new DuplicateArtworkException(Lang.TITLE_USED.get());
+        }
+        int id = art.getMapId();
+        CompressedMap draft = maps.getMap(id).orElseThrow(() -> new IOException("Missing draft " + id));
+        if (artworks.getArtwork(id).isPresent()) throw new IOException("Already published " + id);
+        byte[] pixels = draft.verifiedImage().pixels128();
+        MapView view = ArtMap.getMap(id);
+        if (view == null || !Arrays.equals(pixels, ArtMap.instance().getReflection().getMap(view))) {
+            throw new IOException("Draft and live pixels disagree for map " + id);
+        }
+        MapArt artwork = new MapArt(id, title, player.getUniqueId(), player.getName(), new Date());
+        // Both save paths flush the draft first. Publish by inserting metadata only.
+        artworks.addArtwork(artwork);
+        return artwork;
     }
-    
+
     /**
      * Save artwork but fail if all ready present. This method is used when
      * importing artwork.
@@ -167,7 +139,13 @@ public final class Database implements IDatabase {
      */
     @Override
     public void saveArtwork(MapArt art, CompressedMap cMap) throws DuplicateArtworkException, SQLException {
-        if (maps.containsMap(cMap.getId())) {
+        try {
+            if (art.getMapId() != cMap.getId()) throw new IOException("Imported map ID mismatch");
+            cMap.verifiedImage();
+        } catch (IOException e) {
+            throw new SQLException("Invalid imported artwork", e);
+        }
+        if (maps.containsMap(cMap.getId()) || artworks.getArtwork(cMap.getId()).isPresent()) {
 			throw new DuplicateArtworkException(MessageFormat.format("Map with ID {0} all ready exists.",cMap.getId()));
 		} else {
 			maps.addMap(cMap);
@@ -349,7 +327,13 @@ public final class Database implements IDatabase {
             ArtMap.instance().getLogger().severe("MapView creation Failed!");
             return null;
 		}
-        ArtMap.instance().getReflection().setWorldMap(mapView, Map.BLANK_MAP);
+        try {
+            if (maps.containsMap(mapView.getId()) || getArtwork(mapView.getId()).isPresent())
+                throw new IllegalStateException("Refusing to reuse ArtMap ID " + mapView.getId());
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Cannot check new map ID", ex);
+        }
+        ArtMap.instance().getReflection().setWorldMap(mapView, Map.BLANK_MAP.clone());
         return new Map(mapView);
     }
 
@@ -362,9 +346,15 @@ public final class Database implements IDatabase {
      * @throws IOException
      */
     @Override
-    public void saveInProgressArt(Map map, byte[] data) throws SQLException, IOException {
-        CompressedMap compressedMap = CompressedMap.compress(map.getMapId(), data);
-        maps.upsertMap(compressedMap);
+    public synchronized void initializeDraft(Map map, byte[] data, int width) throws SQLException, IOException {
+        int id = map.getMapId();
+        if (artworks.getArtwork(id).isPresent()) throw new IOException("Published ID " + id);
+        maps.addMap(CompressedMap.compress(id, data, width));
+    }
+
+    @Override
+    public synchronized void saveInProgressArt(Map map, byte[] data, int width) throws SQLException, IOException {
+        maps.updateDraft(map.getMapId(), data, width);
     }
 
     /**
@@ -405,30 +395,8 @@ public final class Database implements IDatabase {
         } catch (Throwable t) {
             ArtMap.instance().getLogger().log(Level.SEVERE,"Map ID:" + map.getMapId() + " is severly corrupted!" ,t);   
         }
-        if(hardRepair) {
-            ArtMap.instance().getLogger().warning("Repair flag set attempting dangerous repair.");
-            File dataFile = map.getDataFile();
-            try {
-                Files.delete(dataFile.toPath());
-            } catch (NoSuchFileException nsfe) {
-                //this is fine we are going to replace it with blank.dat anyway
-            } catch (IOException e) {
-                ArtMap.instance().getLogger().log(Level.SEVERE,"Failed deleting corruped map file." ,e);
-                return true;   
-            }
-            try {
-                Files.copy(this.getClass().getResourceAsStream("/blank.dat"), dataFile.toPath());
-                ArtMap.instance().getLogger().warning("Minecraft map data file reset.  A server restart might be necessary to continue the repair.");
-                return restoreMapData(map, softRepair);
-            } catch (IOException e) {
-                ArtMap.instance().getLogger().log(Level.SEVERE,"Failed to copy blank map for data reset." ,e);
-                return true;
-            } catch (Throwable t) {
-                ArtMap.instance().getLogger().log(Level.SEVERE,"All attempts to restore the map have failed!  Please report this and post logs at https://gitlab.com/BlockStack/ArtMap/-/issues" ,t);
-                return true;
-            }
-        }
-        return true;
+        // Never delete a world map file after a decode or database failure.
+        return false;
     }
 
     /**

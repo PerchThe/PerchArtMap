@@ -41,5 +41,13 @@ PAINT_BRUSH:
   MATERIALS:
     s: STICK
     r: RABBIT_HIDE
-    
-  
+
+CANVAS64:
+  MATERIALS:
+    l: LEATHER
+    p: MAP
+    d: DIAMOND
+  SHAPE:
+    - "ldl"
+    - "dpd"
+    - "ldl"

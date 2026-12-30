@@ -24,20 +24,12 @@ public class CanvasRenderer extends MapRenderer implements ICanvasRenderer {
     private AtomicBoolean active;
     private Cursor cursor;
 
-    CanvasRenderer(Map map, int yawOffset) {
+    CanvasRenderer(Map map, int yawOffset, PixelTableManager pixelTable) {
         this.map = map;
-        PixelTableManager pixelTable = ArtMap.instance().getPixelTable();
-        if (pixelTable == null) {
-            resolutionFactor = 0;
-            axisLength = 0;
-            maxUpdate = 0;
-            return;
-        }
         resolutionFactor = pixelTable.getResolutionFactor();
         axisLength = 128 / resolutionFactor;
         maxUpdate = 16384;// TODO: 22/09/2016 magic value
-        loadMap();
-        cursor = new Cursor(yawOffset, ArtMap.instance().getPixelTable());
+        cursor = new Cursor(yawOffset, pixelTable);
         active = new AtomicBoolean(true);
     }
 
@@ -90,7 +82,7 @@ public class CanvasRenderer extends MapRenderer implements ICanvasRenderer {
     public byte[] getMap() {
         byte[] colours = new byte[128 * 128];
         if (pixelBuffer == null || resolutionFactor <= 0 || axisLength <= 0) {
-            return colours;
+            throw new IllegalStateException("Cannot save an unloaded canvas");
         }
         for (int x = 0; x < axisLength; x++) {
             for (int y = 0; y < axisLength; y++) {
@@ -115,23 +107,13 @@ public class CanvasRenderer extends MapRenderer implements ICanvasRenderer {
         }
     }
 
-    final void loadMap() {
-        if (resolutionFactor <= 0 || axisLength <= 0) {
-            return;
-        }
-        byte[] colours = map.readData();
-
+    final void loadMap(byte[] colours) {
+        if (colours.length != 16384) throw new IllegalArgumentException("Invalid map size");
         pixelBuffer = new byte[axisLength][axisLength];
         dirtyPixels = new ConcurrentLinkedQueue<>();
-
-        int px, py;
-        for (int x = 0; x < 128; x++) {
-
-            for (int y = 0; y < 128; y++) {
-
-                px = x / resolutionFactor;
-                py = y / resolutionFactor;
-                addPixel(px, py, colours[x + (y * 128)]);
+        for (int y = 0; y < axisLength; y++) {
+            for (int x = 0; x < axisLength; x++) {
+                addPixel(x, y, colours[(x + y * 128) * resolutionFactor]);
             }
         }
     }

@@ -3,9 +3,9 @@ main: me.Fupery.ArtMap.ArtMap
 version: ${project.version}
 description: ${project.description}
 depend: [ProtocolLib]
-softdepend: [WorldGuard, Factions, Denizen, GriefPrevention, RedProtect, Landlord, ASkyBlock, Residence, MarriageMaster, PlotSquared, Essentials, BentoBox, CMI, GriefDefender]
+softdepend: [WorldGuard, GriefPrevention, Essentials]
 author: [Wispoffates,(Original) Fupery]
-api-version: 1.13
+api-version: "26.3"
 
 commands:
   art:
@@ -17,7 +17,7 @@ commands:
         <command> preview <title> : Preview an artwork
         <command> help : Display help
         <command> reload : Reloads the config
-        <command> give <player> <easel|canvas|artwork:<title>> <amount> : Give a player ArtMap item(s)
+        <command> give <player> <easel|canvas|canvas64|artwork:<title>> <amount> : Give a player ArtMap item(s)
 
 permissions:
   artmap.region.member:
@@ -46,5 +46,5 @@ permissions:
     default: op
 
   artmap.prevent.afk:
-    description: Player will not be kicked for being AFK at easel. Supports Eseentials and CMI.
+    description: Player will not be kicked for being AFK at easel. Supports EssentialsX.
     default: false
