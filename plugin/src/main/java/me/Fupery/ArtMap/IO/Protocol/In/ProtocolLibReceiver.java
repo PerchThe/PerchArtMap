@@ -46,6 +46,8 @@ public class ProtocolLibReceiver extends PacketReceiver {
 
         List<PacketType> types = new ArrayList<>();
         types.add(PacketType.Play.Client.LOOK);
+        types.add(PacketType.Play.Client.POSITION_LOOK);
+        types.add(PacketType.Play.Client.ATTACK);
         types.add(PacketType.Play.Client.USE_ENTITY);
         if (leftClickType != null) {
             types.add(leftClickType);
@@ -74,7 +76,11 @@ public class ProtocolLibReceiver extends PacketReceiver {
         long now = System.currentTimeMillis();
         UUID playerId = player.getUniqueId();
 
-        if (packet.getType() == PacketType.Play.Client.LOOK) {
+        if (packet.getType() == PacketType.Play.Client.ATTACK) {
+            lastUseEntity.put(playerId, now);
+            return new PacketInteract(InteractType.ATTACK);
+        }
+        if (packet.getType() == PacketType.Play.Client.LOOK || packet.getType() == PacketType.Play.Client.POSITION_LOOK) {
             return new ArtistPacket.PacketLook(packet.getFloat().readSafely(0), packet.getFloat().readSafely(1));
 
         } else if (packet.getType() == PacketType.Play.Client.USE_ENTITY) {

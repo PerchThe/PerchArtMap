@@ -109,7 +109,7 @@ public class Reflection {
 
     public byte[] getMap(MapView mapView) {
         if (mapView == null) {
-            return new byte[128 * 128];
+            throw new IllegalStateException("Unavailable map pixels. Refusing to substitute blank data.");
         }
         byte[] colors;
 
@@ -126,7 +126,7 @@ public class Reflection {
             colors = null;
         }
         if (colors == null) {
-            return new byte[128 * 128];
+            throw new IllegalStateException("Unavailable map pixels. Refusing to substitute blank data.");
         }
         return colors;
     }

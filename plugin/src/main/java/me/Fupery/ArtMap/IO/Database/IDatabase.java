@@ -32,7 +32,7 @@ public interface IDatabase {
                 if (activePlugin == null || !activePlugin.isEnabled()) {
                     return;
                 }
-                record PendingAutoSave(me.Fupery.ArtMap.Painting.ArtSession session, Map map, byte[] pixels, long seq) {}
+                record PendingAutoSave(me.Fupery.ArtMap.Painting.ArtSession session, byte[] pixels, long seq) {}
                 java.util.List<PendingAutoSave> pendingSaves = new java.util.ArrayList<>();
                 for (UUID uuid : new java.util.ArrayList<>(activePlugin.getArtistHandler().getArtists())) {
                     try {
@@ -40,7 +40,7 @@ public interface IDatabase {
                         if (session != null && session.isActive()) {
                             byte[] snapshot = session.snapshotForAutoSave();
                             if (snapshot != null) {
-                                pendingSaves.add(new PendingAutoSave(session, session.getMap(), snapshot, session.getSaveSeq()));
+                                pendingSaves.add(new PendingAutoSave(session, snapshot, session.getSaveSeq()));
                             }
                         }
                     } catch (Throwable e) {
@@ -60,7 +60,7 @@ public interface IDatabase {
                             if (!entry.session().isActive() || entry.session().getSaveSeq() != entry.seq()) {
                                 continue; // Newer save/dismount already persisted newer pixels
                             }
-                            p.getArtDatabase().saveInProgressArt(entry.map(), entry.pixels());
+                            entry.session().saveSnapshot(entry.pixels(), entry.seq());
                         } catch (SQLException | IOException e) {
                             ArtMap p = ArtMap.instance();
                             if (p != null) {
@@ -246,7 +246,8 @@ public interface IDatabase {
      * @throws SQLException
      * @throws IOException
      */
-    void saveInProgressArt(Map map, byte[] data) throws SQLException, IOException;
+    void initializeDraft(Map map, byte[] data, int width) throws SQLException, IOException;
+    void saveInProgressArt(Map map, byte[] data, int width) throws SQLException, IOException;
 
     /**
      * Delete an inprogress piece artwork and clear its data.

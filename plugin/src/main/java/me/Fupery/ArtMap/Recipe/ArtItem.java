@@ -115,6 +115,34 @@ public class ArtItem {
         }
     }
 
+    static final class CanvasItem extends CraftableItem {
+        private final int width;
+        private final org.bukkit.NamespacedKey resolution =
+                new org.bukkit.NamespacedKey(ArtMap.instance(), "resolution");
+
+        CanvasItem(String name, int width) {
+            super(name, Material.PAPER, CANVAS_KEY);
+            this.width = width;
+        }
+
+        @Override public ItemStack toItemStack() {
+            ItemStack item = super.toItemStack();
+            if (width == 32) return item; // Keep existing stacks compatible.
+            ItemMeta meta = item.getItemMeta();
+            meta.getPersistentDataContainer().set(resolution, org.bukkit.persistence.PersistentDataType.INTEGER, width);
+            item.setItemMeta(meta);
+            return item;
+        }
+
+        @Override public boolean checkItem(ItemStack item) {
+            if (!super.checkItem(item)) return false;
+            var tags = item.getItemMeta().getPersistentDataContainer();
+            if (!tags.has(resolution)) return width == 32;
+            var type = org.bukkit.persistence.PersistentDataType.INTEGER;
+            return tags.has(resolution, type) && tags.getOrDefault(resolution, type, 0) == width;
+        }
+    }
+
     public static class ArtworkItem extends CustomItem {
         /**
          * Creates an original Artwork item.

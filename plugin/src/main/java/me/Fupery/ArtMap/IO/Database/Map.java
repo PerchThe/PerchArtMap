@@ -66,18 +66,15 @@ public class Map {
     }
 
     public Map cloneMap() throws SQLException, IOException, NoSuchFieldException, IllegalAccessException {
-        World world = Bukkit.getServer().getWorld(ArtMap.instance().getConfiguration().WORLD);
-        if (world == null) {
-            ArtMap.instance().getLogger().severe("Tried to create MapView instance for Non-existent world, " + ArtMap.instance().getConfiguration().WORLD);
-            return null;
-        }
-
-        MapView newMapView = Bukkit.getServer().createMap(world);
-        Map newMap = new Map(newMapView);
-        byte[] mapData = readData();
-        newMap.setMap(mapData);
-        ArtMap.instance().getArtDatabase().saveInProgressArt(newMap, mapData);
-        return newMap;
+        var db = ArtMap.instance().getArtDatabase();
+        var image = db.getArtworkCompressedMap(mapId)
+                .orElseThrow(() -> new IOException("Missing source artwork " + mapId)).verifiedImage();
+        Map copy = db.createMap();
+        if (copy == null) throw new IOException("Cannot allocate map");
+        byte[] pixels = image.pixels128();
+        db.initializeDraft(copy, pixels, image.width());
+        copy.setMap(pixels);
+        return copy;
     }
 
     public MapView getMap() {

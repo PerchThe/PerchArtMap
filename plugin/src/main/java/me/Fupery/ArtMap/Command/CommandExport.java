@@ -212,11 +212,12 @@ public class CommandExport extends AsyncCommand {
                     map.setMap(cMap.decompressMap(), true);
                     Optional<MapArt> check = ArtMap.instance().getArtDatabase().getArtwork(this.title);
                     if (check.isPresent()) {
-                        // art with this title all ready exists see if its the same artwork (artist,and
-                        // hash) otherwise increment name by 1
-                        if (check.get().getArtist().equals(this.artist)
-                                && check.get().getMap().compress().getHash().equals(this.hash)) {
-                            throw new DuplicateArtworkException("Artwok all ready in database");
+                        var existing = ArtMap.instance().getArtDatabase().getArtworkCompressedMap(check.get().getMapId())
+                                .orElseThrow().verifiedImage();
+                        var incoming = cMap.verifiedImage();
+                        if (check.get().getArtist().equals(this.artist) && existing.width() == incoming.width()
+                                && java.util.Arrays.equals(existing.pixels128(), incoming.pixels128())) {
+                            throw new DuplicateArtworkException("Artwork already in database");
                         }
                         this.title = this.title + "_1";
                     }

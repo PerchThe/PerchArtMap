@@ -94,18 +94,19 @@ public class HeadsCache {
 		int failed = 0;
 		int artistsCount = 0;
 		try {
-			List<UUID> artists = plugin.getArtDatabase().listArtists(UUID.randomUUID());
+			List<UUID> artists = plugin.getArtDatabase().listArtists();
 			artistsCount = artists.size();
 			plugin.getLogger().info(MessageFormat.format("Async load of {0} artists started. {1} retrieved from disk cache.", artists.size(), textureCache.size()));
-			// skip the first one since we dummied it
+			// Stop async work when the server shuts down.
 			for (UUID artist : artists) {
-				//check cache
+				if (!plugin.isEnabled()) return;
 				if(this.isHeadCached(artist)) {
 					cached++;
 				} else {
 					//Update the cache
 					HeadCacheResponeType response = this.updateTexture(artist);
-					switch (response) {
+					if (!plugin.isEnabled()) return;
+                    switch (response) {
 						case MOJANG_API:
 							mojang++;
 							Thread.sleep(plugin.getConfiguration().HEAD_PREFETCH_PERIOD); //go real slow
@@ -130,12 +131,13 @@ public class HeadsCache {
 				}
 			}
 		} catch (Exception e) {
-			plugin.getLogger().log(Level.SEVERE, "Exception during prefetch!",e);
+			if (!plugin.isEnabled()) return;
+            plugin.getLogger().log(Level.SEVERE, "Exception during prefetch!",e);
 		}
-		if((cached+mojang) == 0 && artistsCount>1) {
+		if((cached+mojang) == 0 && artistsCount>0) {
 			plugin.getLogger().warning("Could not preload any player heads! Is the server in offline mode and not behind a Bungeecord?");
 		} else {
-			plugin.getLogger().info(MessageFormat.format("Loaded {0} from disk cache, {1} from server, and {2} from mojang out of {3} artists with {4} failures", cached, server, mojang, artistsCount - 1, failed));
+			plugin.getLogger().info(MessageFormat.format("Loaded {0} from disk cache, {1} from server, and {2} from mojang out of {3} artists with {4} failures", cached, server, mojang, artistsCount, failed));
 			if(cached+mojang < artistsCount) {
 				plugin.getLogger().info("Remaining artists will be loaded when needed.");
 			}
@@ -148,17 +150,17 @@ public class HeadsCache {
 	 */
 	private void loadCacheFile(File cacheFile) {
 		try( FileReader reader = new FileReader(cacheFile); ) {
-            Gson gson = ArtMap.instance().getGson(true);
+            Gson gson = plugin.getGson(true);
             Type collectionType = new TypeToken<Map<UUID,TextureData>>() {
             }.getType();
 			Map<UUID,TextureData> loadedCache = gson.fromJson(reader, collectionType);
 			if(loadedCache != null && !loadedCache.isEmpty()) {
 				textureCache.putAll(loadedCache);
 			} else {
-				ArtMap.instance().getLogger().warning("HeadCache load was null? Creating new empty cache.");
+				plugin.getLogger().warning("HeadCache load was null? Creating new empty cache.");
 			}
         } catch (Exception e) {
-            ArtMap.instance().getLogger().log(Level.SEVERE, "Failure parsing head cache! Will start with an empty cache.", e);
+            plugin.getLogger().log(Level.SEVERE, "Failure parsing head cache! Will start with an empty cache.", e);
         }
 	}
 
@@ -168,12 +170,12 @@ public class HeadsCache {
 	 */
 	private synchronized void saveCacheFile(File cacheFile) {
 		try( FileWriter writer = new FileWriter(cacheFile) ){
-			Gson gson = ArtMap.instance().getGson(true);
+			Gson gson = plugin.getGson(true);
 			Type collectionType = new TypeToken<Map<UUID,TextureData>>() {
 			}.getType();
 			gson.toJson(new HashMap<>(textureCache), collectionType, writer);	
 		} catch (IOException e) {
-			ArtMap.instance().getLogger().log(Level.SEVERE, "Failure writing head cache!", e);
+			plugin.getLogger().log(Level.SEVERE, "Failure writing head cache!", e);
 		}
 	}
 
@@ -187,7 +189,7 @@ public class HeadsCache {
 	 */
 	public ItemStack getHead(UUID playerId) throws HeadFetchException {
 		ItemStack head = new ItemStack(Material.PLAYER_HEAD, 1);
-		IHeadsRetriever headsRetriever = ArtMap.instance().getCompatManager().getHeadsRetriever();
+		IHeadsRetriever headsRetriever = plugin.getCompatManager().getHeadsRetriever();
 		if(!this.isHeadCached(playerId)) {
 			this.updateTexture(playerId);
 		}
@@ -195,7 +197,7 @@ public class HeadsCache {
 		Optional<SkullMeta> meta = headsRetriever.getHeadMeta(playerId,textureData);
 		if (!meta.isPresent()) { //try loading it the normal way
 			SkullMeta headmeta = (SkullMeta) head.getItemMeta();
-			OfflinePlayer player = ArtMap.instance().getServer().getOfflinePlayer(playerId);
+			OfflinePlayer player = plugin.getServer().getOfflinePlayer(playerId);
 			if(player.hasPlayedBefore()) {
 				// Avoid triggering Paper's async Mojang profile download (HTTP 429 storm) for uncached
 				// offline players when headFetchMojang is disabled.
@@ -253,10 +255,10 @@ public class HeadsCache {
 	protected HeadCacheResponeType updateTexture(UUID playerId) {
 		try {
 			//Try and get the head texture from the server
-			OfflinePlayer player = ArtMap.instance().getServer().getOfflinePlayer(playerId);
+			OfflinePlayer player = plugin.getServer().getOfflinePlayer(playerId);
 			//Dont try from the server if they havent been on it recently
 			if(player.hasPlayedBefore()) {
-				IHeadsRetriever headsRetriever = ArtMap.instance().getCompatManager().getHeadsRetriever();
+				IHeadsRetriever headsRetriever = plugin.getCompatManager().getHeadsRetriever();
 				Optional<TextureData> textData = headsRetriever.getTextureData(player);
 				if(textData.isPresent()) {
 					textureCache.put(playerId, textData.get());
@@ -270,7 +272,7 @@ public class HeadsCache {
 			//Use the mojang if the local server look up dies
 			if(plugin.getConfiguration().HEAD_FETCH_MOJANG) {
 				Optional<TextureData> data = getSkinUrl(playerId);
-				if(data.isPresent()) {
+				if(plugin.isEnabled() && data.isPresent()) {
 					textureCache.put(playerId, data.get());
 					this.saveCacheFile(cacheFile);
 					if (data.get().name != null) {
@@ -280,7 +282,7 @@ public class HeadsCache {
 				}
 			}
 		} catch( Exception e ) {
-			ArtMap.instance().getLogger().log(Level.FINE, "Headfetch failure!", e);
+			plugin.getLogger().log(Level.FINE, "Headfetch failure!", e);
 		}
 		return HeadCacheResponeType.NONE;
 	}
@@ -297,12 +299,14 @@ public class HeadsCache {
 	/*
 	 * HTTP Methods
 	 */
-	private static String getContent(String link) throws HeadFetchException {
+	private String getContent(String link) throws HeadFetchException {
 		BufferedReader br = null;
 		try {
 			URL url = new URI(link).toURL();
 			HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
-			br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+			conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
+            br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
 			String inputLine;
 			StringBuilder sb = new StringBuilder();
 			while ((inputLine = br.readLine()) != null) {
@@ -311,10 +315,10 @@ public class HeadsCache {
 			br.close();
 			return sb.toString();
 		} catch (MalformedURLException | URISyntaxException e) {
-			ArtMap.instance().getLogger().log(Level.SEVERE, "Failure getting head!", e);
+			plugin.getLogger().log(Level.SEVERE, "Failure getting head!", e);
 			throw new HeadFetchException("Failure getting head!",e);
 		} catch (IOException e) {
-			ArtMap.instance().getLogger().info("Error retrieving head texture.  Server is likely over API limit temporarily.  The head will be fetched on use later.");
+			plugin.getLogger().info("Error retrieving head texture.  Server is likely over API limit temporarily.  The head will be fetched on use later.");
 			throw new HeadFetchException("Error retrieving head texture.  Server is likely over API limit temporarily.  The head will be fetched on use later.",e);
 		} finally {
 			try {
@@ -327,7 +331,7 @@ public class HeadsCache {
 		}
 	}
 
-	private static Optional<TextureData> getSkinUrl(UUID uuid) throws HeadFetchException {
+	private Optional<TextureData> getSkinUrl(UUID uuid) throws HeadFetchException {
 		String id = uuid.toString().replace("-", "");
 		try {
 			String json = getContent(API_PROFILE_LINK + id);

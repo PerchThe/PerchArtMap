@@ -55,7 +55,7 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 	private RecipeLoader recipeLoader;
 	private CompatibilityManager compatManager;
 	private ProtocolHandler protocolHandler;
-	private PixelTableManager pixelTable;
+	private final java.util.Map<Integer, PixelTableManager> tables = new java.util.HashMap<>();
 	private Configuration config;
 	private EventManager eventManager;
 	private PreviewManager previewManager;
@@ -131,7 +131,11 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 	}
 
 	public PixelTableManager getPixelTable() {
-		return this.pixelTable;
+		return tables.get(32);
+    }
+
+    public PixelTableManager getPixelTable(int width) {
+        return java.util.Objects.requireNonNull(tables.get(width), "Missing pixel table for " + width);
 	}
 
 	public HeadsCache getHeadsCache() {
@@ -174,12 +178,19 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 			database = new Database(this);
 			dbUpgradeNeeded = this.checkIfDatabaseUpgradeNeeded();
 			this.getLogger().info(" MC version: " + bukkitVersion.toString() ) ;
-			if ((pixelTable = PixelTableManager.buildTables(this)) == null) {
-				getLogger().warning(Lang.INVALID_DATA_TABLES.get());
-				getPluginLoader().disablePlugin(this);
-				return;
-			}
-			if (!recipesLoaded) {
+			for (int width : new int[]{32, 64}) {
+                PixelTableManager table = PixelTableManager.buildTables(this, 128 / width);
+                if (table == null || table.getYawBounds().length != width + 1
+                        || table.getPitchBounds().length < width)
+                    throw new IllegalStateException("Invalid coordinate table for " + width);
+                for (Object column : table.getPitchBounds()) {
+                    if (!(column instanceof float[] bounds) || bounds.length != width + 1)
+                        throw new IllegalStateException("Invalid pitch bounds for " + width);
+                }
+                tables.put(width, table);
+            }
+            getLogger().info("Canvas grids loaded: 32, 64");
+            if (!recipesLoaded) {
 				recipeLoader = new RecipeLoader(this, config);
 				recipeLoader.loadRecipes();
 				recipesLoaded = true;
@@ -208,11 +219,11 @@ public class ArtMap extends JavaPlugin implements IArtMap {
 		if (database instanceof Database db) {
 			db.cancelAutosave();
 		}
-		previewManager.endAllPreviews();
-		artistHandler.stop();
-		menuHandler.closeAll();
-		eventManager.unregisterAll();
-		database.close();
+		if (previewManager != null) previewManager.endAllPreviews();
+		if (artistHandler != null) artistHandler.stop();
+		if (menuHandler != null) menuHandler.closeAll();
+		if (eventManager != null) eventManager.unregisterAll();
+		if (database != null) database.close();
 //        recipeLoader.unloadRecipes();
 		reloadConfig();
 		pluginInstance = null;

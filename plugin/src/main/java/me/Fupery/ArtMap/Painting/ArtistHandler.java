@@ -117,7 +117,7 @@ public class ArtistHandler implements IArtistHandler {
 						"",
 						"Save Artwork",
 						title -> {
-							if (!sender.isOnline() || !ArtMap.instance().getArtistHandler().containsPlayer(sender)) {
+							if (!sender.isOnline() || getCurrentSession(sender) != session || !session.isActive()) {
 								return;
 							}
 							TitleFilter filter = new TitleFilter(Lang.Filter.ILLEGAL_EXPRESSIONS.get());
@@ -155,7 +155,12 @@ public class ArtistHandler implements IArtistHandler {
 			player.sendMessage(ChatColor.RED + "Exit your current editor mode before using an easel!");
 			return;
 		}
-		ArtSession session = new ArtSession(player, easel, map, yawOffset);
+		var db = ArtMap.instance().getArtDatabase();
+        if (db.getArtwork(map.getMapId()).isPresent())
+            throw new IOException("Cannot edit a published map in place");
+        var image = db.getArtworkCompressedMap(map.getMapId())
+                .orElseThrow(() -> new IOException("Missing draft " + map.getMapId())).verifiedImage();
+        ArtSession session = new ArtSession(player, easel, map, yawOffset, image.width());
 		if (session.start(player)) {
 			ArtMap.instance().getProtocolManager().getPacketReceiver().injectPlayer(player);
 			artists.put(player.getUniqueId(), session);

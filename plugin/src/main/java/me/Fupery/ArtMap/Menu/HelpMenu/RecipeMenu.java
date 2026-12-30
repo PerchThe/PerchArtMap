@@ -43,6 +43,7 @@ public class RecipeMenu extends BasicMenu implements ChildMenu {
                 new StaticButton(ArtMap.instance().getBukkitVersion().getVersion().getSign(), Lang.Array.INFO_RECIPES.get()),
                 new RecipeButton(ArtMaterial.EASEL),
                 new RecipeButton(ArtMaterial.CANVAS),
+                new RecipeButton(ArtMaterial.CANVAS64),
             });
         } else {
             return CompletableFuture.completedFuture(new Button[] {
@@ -51,6 +52,7 @@ public class RecipeMenu extends BasicMenu implements ChildMenu {
                 new StaticButton(ArtMap.instance().getBukkitVersion().getVersion().getSign(), Lang.Array.INFO_RECIPES.get()),
                 new RecipeButton(ArtMaterial.EASEL),
                 new RecipeButton(ArtMaterial.CANVAS),
+                new RecipeButton(ArtMaterial.CANVAS64),
                 new RecipeButton(ArtMaterial.PAINT_BRUSH),
             });
         }

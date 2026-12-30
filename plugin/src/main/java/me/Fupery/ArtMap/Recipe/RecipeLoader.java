@@ -36,6 +36,10 @@ public class RecipeLoader {
 
     SimpleRecipe getRecipe(String recipeName) throws InvalidRecipeException {
         ConfigurationSection recipeData = recipeFile.getConfigurationSection(recipeName);
+        if (recipeData == null && recipeName.equals("CANVAS64")) {
+            recipeData = new YamlReader(ArtMap.instance(), "recipe.yml").readFromResources()
+                    .getConfigurationSection(recipeName);
+        }
         if (recipeData == null) return null;
         ConfigurationSection recipeMaterials = recipeData.getConfigurationSection("MATERIALS");
 
