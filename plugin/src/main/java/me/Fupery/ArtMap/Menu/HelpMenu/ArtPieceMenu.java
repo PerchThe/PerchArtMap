@@ -27,7 +27,8 @@ import me.Fupery.ArtMap.Menu.Handler.CacheableMenu;
 import me.Fupery.ArtMap.Preview.ArtPreview;
 import me.Fupery.ArtMap.Recipe.ArtItem;
 import me.Fupery.ArtMap.Utils.ItemUtils;
-import net.wesjd.anvilgui.AnvilGUI;
+import me.Fupery.ArtMap.IO.TitleFilter;
+import me.Fupery.ArtMap.Utils.TitlePromptDialog;
 
 import static me.Fupery.ArtMap.Menu.HelpMenu.ArtistArtworksMenu.formatTitle;
 
@@ -240,25 +241,29 @@ public class ArtPieceMenu extends ListMenu implements ChildMenu {
 				ArtMap.instance().getMenuHandler().closeMenu(player, MenuCloseReason.DONE);
 
 				if (this.artwork.getArtist().equals(player.getUniqueId()) || player.hasPermission("artmap.admin")) {
-					new AnvilGUI.Builder()
-							.plugin(ArtMap.instance())
-							.text(Lang.TITLE_QUESTION.get())
-							.onClick((slot, snapshot) -> {
-								if (slot != AnvilGUI.Slot.OUTPUT) return Collections.emptyList();
-
-								ArtMap.instance().getScheduler().SYNC.run(() -> {
-									try {
-										ArtMap.instance().getArtDatabase().renameArtwork(this.artwork, snapshot.getText());
-										player.sendMessage(String.format(Lang.RENAMED.get(), this.artwork.getTitle()));
-										ArtMap.instance().getMenuHandler().openMenu(player, this.artworkMenu.getParent(player));
-									} catch (SQLException | NoSuchFieldException | IllegalAccessException e) {
-										ArtMap.instance().getLogger().log(Level.SEVERE, "Rename Artwork Failure!", e);
-										player.sendMessage("Error Renaming Artwork check logs.");
-									}
-								});
-								return Collections.singletonList(AnvilGUI.ResponseAction.close());
-							})
-							.open(player);
+					TitlePromptDialog.open(
+							player,
+							"Rename Artwork",
+							"Enter a new title for this artwork.",
+							this.artwork.getTitle(),
+							"Rename Artwork",
+							newTitle -> {
+								if (!player.isOnline()) return;
+								TitleFilter filter = new TitleFilter(Lang.Filter.ILLEGAL_EXPRESSIONS.get());
+								if (newTitle == null || newTitle.isEmpty() || !filter.check(newTitle)) {
+									player.sendMessage(Lang.BAD_TITLE.get());
+									return;
+								}
+								try {
+									ArtMap.instance().getArtDatabase().renameArtwork(this.artwork, newTitle);
+									player.sendMessage(String.format(Lang.RENAMED.get(), this.artwork.getTitle()));
+									ArtMap.instance().getMenuHandler().openMenu(player, this.artworkMenu.getParent(player));
+								} catch (SQLException | NoSuchFieldException | IllegalAccessException e) {
+									ArtMap.instance().getLogger().log(Level.SEVERE, "Rename Artwork Failure!", e);
+									player.sendMessage("Error Renaming Artwork check logs.");
+								}
+							}
+					);
 				} else {
 					player.sendMessage(Lang.NO_PERM.get());
 				}

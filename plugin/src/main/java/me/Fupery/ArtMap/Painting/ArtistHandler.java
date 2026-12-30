@@ -35,8 +35,8 @@ import me.Fupery.ArtMap.IO.Protocol.In.Packet.PacketType;
 import me.Fupery.ArtMap.Painting.Brush.BrushAction;
 import me.Fupery.ArtMap.Recipe.ArtMaterial;
 import me.Fupery.ArtMap.Utils.ItemUtils;
+import me.Fupery.ArtMap.Utils.TitlePromptDialog;
 import me.Fupery.ArtMap.api.Painting.IArtistHandler;
-import net.wesjd.anvilgui.AnvilGUI;
 
 public class ArtistHandler implements IArtistHandler {
 
@@ -110,39 +110,39 @@ public class ArtistHandler implements IArtistHandler {
 		// handle click with paint brush in main hand causes save
 		if (sender.isInsideVehicle() && ArtMap.instance().getArtistHandler().containsPlayer(sender)) {
 			ArtMap.instance().getScheduler().SYNC.run(() -> {
-				AnvilGUI.Builder builder = new AnvilGUI.Builder();
-				builder.plugin(ArtMap.instance()).text("Title?").onClick((slot, snapshot) -> {
-					//ignore anything that isnt the output slot
-					if(slot != AnvilGUI.Slot.OUTPUT) {
-						return Collections.emptyList();
-					}
-					String title = snapshot.getText();
-					TitleFilter filter = new TitleFilter(Lang.Filter.ILLEGAL_EXPRESSIONS.get());
-					if (title == null || !filter.check(title)) {
-						sender.sendMessage(Lang.BAD_TITLE.get());
-						return Arrays.asList(AnvilGUI.ResponseAction.close());
-					}
-					Easel easel = session.getEasel();
-					ArtMap.instance().getScheduler().SYNC.run(() -> {
-						try {
-							session.persistMap(false);
-							Canvas canvas = Canvas.getCanvas(easel.getItem()).orElseThrow(()-> new ArtMapException("Failed to retrieve canvas!"));
-							MapArt art1 = ArtMap.instance().getArtDatabase().saveArtwork(canvas, title, sender);
-							ArtMap.instance().getArtistHandler().removePlayer(sender);
-							easel.setItem(new ItemStack(Material.AIR));
-							ItemUtils.giveItem(sender, art1.getMapItem());
-							sender.sendMessage(String.format(Lang.PREFIX + Lang.SAVE_SUCCESS.get(), title));
-							easel.playEffect(EaselEffect.SAVE_ARTWORK);
-						} catch (DuplicateArtworkException | PermissionException e) {
-							sender.sendMessage(e.getMessage());
-						} catch (SQLException | IOException | NoSuchFieldException | IllegalAccessException | ArtMapException sqe) {
-							sender.sendMessage(String.format(Lang.PREFIX + Lang.SAVE_FAILURE.get(), title));
-							ArtMap.instance().getLogger().log(Level.SEVERE, "Error saving artwork!", sqe);
+				TitlePromptDialog.open(
+						sender,
+						"Save Artwork",
+						"Enter a title for your painting and click Save.",
+						"",
+						"Save Artwork",
+						title -> {
+							if (!sender.isOnline() || !ArtMap.instance().getArtistHandler().containsPlayer(sender)) {
+								return;
+							}
+							TitleFilter filter = new TitleFilter(Lang.Filter.ILLEGAL_EXPRESSIONS.get());
+							if (title == null || title.isEmpty() || !filter.check(title)) {
+								sender.sendMessage(Lang.BAD_TITLE.get());
+								return;
+							}
+							Easel easel = session.getEasel();
+							try {
+								session.persistMap(false);
+								Canvas canvas = Canvas.getCanvas(easel.getItem()).orElseThrow(() -> new ArtMapException("Failed to retrieve canvas!"));
+								MapArt art1 = ArtMap.instance().getArtDatabase().saveArtwork(canvas, title, sender);
+								ArtMap.instance().getArtistHandler().removePlayer(sender);
+								easel.setItem(new ItemStack(Material.AIR));
+								ItemUtils.giveItem(sender, art1.getMapItem());
+								sender.sendMessage(String.format(Lang.PREFIX + Lang.SAVE_SUCCESS.get(), title));
+								easel.playEffect(EaselEffect.SAVE_ARTWORK);
+							} catch (DuplicateArtworkException | PermissionException e) {
+								sender.sendMessage(e.getMessage());
+							} catch (SQLException | IOException | NoSuchFieldException | IllegalAccessException | ArtMapException sqe) {
+								sender.sendMessage(String.format(Lang.PREFIX + Lang.SAVE_FAILURE.get(), title));
+								ArtMap.instance().getLogger().log(Level.SEVERE, "Error saving artwork!", sqe);
+							}
 						}
-					});
-					return Arrays.asList(AnvilGUI.ResponseAction.close());
-				});
-				builder.open(sender);
+				);
 			});
 			return true;
 		}
