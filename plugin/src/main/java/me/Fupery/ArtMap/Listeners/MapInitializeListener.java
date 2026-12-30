@@ -164,7 +164,7 @@ public class MapInitializeListener extends BukkitRunnable implements RegisteredL
                         if (currentHash == targetHash) {
                             return; // Already intact on disk & in memory!
                         }
-                        p.getLogger().warning("Map ID:" + mapId + " is corrupted! Repairing from ArtMap database.");
+                        p.getLogger().info("Auto-repairing Map ID:" + mapId + " from ArtMap database (saving permanently to disk).");
                         if (repairIds.add(mapId)) {
                             repairQueue.add(new PendingRepair(mapId, view, targetHash, currentHash));
                         }

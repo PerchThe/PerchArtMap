@@ -140,7 +140,12 @@ public class Map {
     }
 
     public File getDataFile() {
-        return new File(getMapDataFolder(), "map_" + mapId + ".dat");
+        File dataDir = getMapDataFolder();
+        File modernDir = new File(dataDir, "minecraft" + File.separator + "maps");
+        if (modernDir.isDirectory()) {
+            return new File(modernDir, mapId + ".dat");
+        }
+        return new File(dataDir, "map_" + mapId + ".dat");
     }
 
     public void update(Player player) {
