@@ -33,7 +33,7 @@ public class HelpMenu extends BasicMenu {
     public Future<Button[]> getButtons() {
         MenuHandler.MenuList list = ArtMap.instance().getMenuHandler().MENU;
         return CompletableFuture.completedFuture(new Button[] {
-		        new StaticButton(ArtMap.instance().getBukkitVersion().getVersion().getSign(), Lang.Array.HELP_GETTING_STARTED.get()),
+		        new StaticButton(org.bukkit.Material.OAK_SIGN, Lang.Array.HELP_GETTING_STARTED.get()),
 		        new LinkedButton(list.RECIPE, Material.CRAFTING_TABLE, Lang.Array.HELP_RECIPES.get()),
 		        new LinkedButton(list.DYES, Material.CYAN_DYE, Lang.Array.HELP_DYES.get()),
 		        new LinkedButton(list.TOOLS, Material.WRITABLE_BOOK, Lang.Array.HELP_TOOLS.get()),

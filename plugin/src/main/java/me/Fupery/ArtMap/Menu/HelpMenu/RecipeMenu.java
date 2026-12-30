@@ -40,7 +40,7 @@ public class RecipeMenu extends BasicMenu implements ChildMenu {
             return CompletableFuture.completedFuture(new Button[] {
                 new LinkedButton(ArtMap.instance().getMenuHandler().MENU.HELP, Material.MAGENTA_GLAZED_TERRACOTTA, back), 
                 new StaticButton(Material.AIR),
-                new StaticButton(ArtMap.instance().getBukkitVersion().getVersion().getSign(), Lang.Array.INFO_RECIPES.get()),
+                new StaticButton(org.bukkit.Material.OAK_SIGN, Lang.Array.INFO_RECIPES.get()),
                 new RecipeButton(ArtMaterial.EASEL),
                 new RecipeButton(ArtMaterial.CANVAS),
                 new RecipeButton(ArtMaterial.CANVAS64),
@@ -49,7 +49,7 @@ public class RecipeMenu extends BasicMenu implements ChildMenu {
             return CompletableFuture.completedFuture(new Button[] {
                 new LinkedButton(ArtMap.instance().getMenuHandler().MENU.HELP, Material.MAGENTA_GLAZED_TERRACOTTA, back), 
                 new StaticButton(Material.AIR),
-                new StaticButton(ArtMap.instance().getBukkitVersion().getVersion().getSign(), Lang.Array.INFO_RECIPES.get()),
+                new StaticButton(org.bukkit.Material.OAK_SIGN, Lang.Array.INFO_RECIPES.get()),
                 new RecipeButton(ArtMaterial.EASEL),
                 new RecipeButton(ArtMaterial.CANVAS),
                 new RecipeButton(ArtMaterial.CANVAS64),

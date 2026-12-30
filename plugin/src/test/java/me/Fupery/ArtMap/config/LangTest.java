@@ -29,7 +29,7 @@ public class LangTest {
     @Before
     public void setup() throws Exception {
         mocks = new MockUtil();
-        mocks.mockArtMap();
+        mocks.mockServer("26.3").mockArtMap();
     }
 
     @Test

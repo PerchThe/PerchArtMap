@@ -1,4 +1,4 @@
-package me.Fupery.ArtMap.io.Database;
+package me.Fupery.ArtMap.IO.Database;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -23,7 +23,6 @@ import me.Fupery.ArtMap.IO.Database.Database;
 import me.Fupery.ArtMap.IO.Database.IDatabase;
 import me.Fupery.ArtMap.IO.Database.Map;
 import me.Fupery.ArtMap.api.Exception.DuplicateArtworkException;
-import me.Fupery.ArtMap.api.Exception.PermissionException;
 import me.Fupery.ArtMap.mocks.MockUtil;
 
 public class DatabaseTest {
@@ -34,7 +33,7 @@ public class DatabaseTest {
     @BeforeClass
     public static void setup() throws Exception {
         mocks = new MockUtil();
-        mocks.mockServer("1.14.4").mockArtMap();
+        mocks.mockServer("26.3").mockArtMap();
         mockPlugin = mocks.mockDataFolder(new File("target/plugins/Artmap/")).mockLogger()
         .getPluginMock();
     }
@@ -52,7 +51,7 @@ public class DatabaseTest {
 
         Player player = mocks.getRandomMockPlayers(1)[0];
 
-        MapArt savedArt = db.saveArtwork(mocks.getRandomMockCanvases(1)[0], "test", player);
+        MapArt savedArt = publish(db, mocks.getRandomMockCanvases(1)[0], "test", player);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player.getName(), savedArt.getArtistName());
     }
@@ -96,7 +95,7 @@ public class DatabaseTest {
         this.clearDatabase(db);
 
         Map map = new Map(1);
-        db.saveInProgressArt(map, new byte[Map.Size.MAX.value]);
+        db.initializeDraft(map, new byte[Map.Size.MAX.value], 32);
         CompressedMap cmap = db.getArtworkCompressedMap(1).orElse(null);
         Assert.assertNotNull("Database save returned null!", cmap);
         db.deleteInProgressArt(map);// clean the db
@@ -113,7 +112,7 @@ public class DatabaseTest {
         Canvas canvas = mocks.getRandomMockCanvases(1)[0];
 
         Map map = new Map(canvas.getMapId());
-        db.saveInProgressArt(map, new byte[Map.Size.MAX.value]);
+        db.initializeDraft(map, new byte[Map.Size.MAX.value], 32);
         CompressedMap cmap = db.getArtworkCompressedMap(canvas.getMapId()).orElse(null);
         Assert.assertNotNull("Database save returned null!", cmap);
         MapArt savedArt = db.saveArtwork(canvas, "inProgressSaved", player);
@@ -128,8 +127,8 @@ public class DatabaseTest {
         this.clearDatabase(db);
 
         Map map = new Map(1);
-        db.saveInProgressArt(map, new byte[Map.Size.MAX.value]);
-        db.saveInProgressArt(map, new byte[Map.Size.MAX.value]);
+        db.initializeDraft(map, new byte[Map.Size.MAX.value], 32);
+        db.saveInProgressArt(map, new byte[Map.Size.MAX.value], 32);
         CompressedMap cmap = db.getArtworkCompressedMap(1).orElse(null);
         Assert.assertNotNull("Database save returned null!", cmap);
         db.deleteInProgressArt(map);// clean the db
@@ -145,7 +144,7 @@ public class DatabaseTest {
         Canvas mockCanvas = mocks.getRandomMockCanvases(1)[0];
         Player player = mocks.getRandomMockPlayers(1)[0];
 
-        MapArt savedArt = db.saveArtwork(mockCanvas, "test", player);
+        MapArt savedArt = publish(db, mockCanvas, "test", player);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player.getName(), savedArt.getArtistName());
         // This save should throw an exception
@@ -163,7 +162,7 @@ public class DatabaseTest {
         Canvas mockCanvasCopy = mocks.mockCanvasCopy(mockCanvases[1]);
         Player player = mocks.getRandomMockPlayers(1)[0];
 
-        MapArt savedArt = db.saveArtwork(mockCanvases[0], "test", player);
+        MapArt savedArt = publish(db, mockCanvases[0], "test", player);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player.getName(), savedArt.getArtistName());
         // This save should throw an exception
@@ -181,17 +180,17 @@ public class DatabaseTest {
         CanvasCopy mockCanvasCopy = mocks.mockCanvasCopy(mockCanvas);
         Player[] players = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas, "test", players[0]);
+        MapArt savedArt = publish(db, mockCanvas, "test", players[0]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", players[0].getName(), savedArt.getArtistName());
         // This save should throw an exception
-        Assert.assertThrows("Second save should have thrown a Permission Exception", PermissionException.class,() -> {
+        Assert.assertThrows("Duplicate titles are reserved for all players", DuplicateArtworkException.class,() -> {
             db.saveArtwork(mockCanvasCopy, "test", players[1]);
         });
     }
 
     @Test
-    public void testUpdateArtworkSamePlayer() throws Exception {
+    public void testRejectOverwriteBySamePlayer() throws Exception {
         IDatabase db = new Database(mockPlugin);
         this.clearDatabase(db);
         // mocks
@@ -199,16 +198,15 @@ public class DatabaseTest {
         CanvasCopy mockCanvasCopy = mocks.mockCanvasCopy(mockCanvas);
         Player[] players = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas, "test", players[0]);
+        MapArt savedArt = publish(db, mockCanvas, "test", players[0]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", players[0].getName(), savedArt.getArtistName());
-        // This save should cause an update
-        MapArt savedArt2 = db.saveArtwork(mockCanvasCopy, "test", players[0]);
-        Assert.assertNotNull("Artwork should have been updated!", savedArt2);
+        Assert.assertThrows(DuplicateArtworkException.class, () -> db.saveArtwork(mockCanvasCopy, "test", players[0]));
+        Assert.assertEquals(savedArt.getMapId(), db.getArtwork("test").orElseThrow().getMapId());
     }
 
     @Test
-    public void testUpdateArtworkOpPlayer() throws Exception {
+    public void testRejectOverwriteByOpPlayer() throws Exception {
         IDatabase db = new Database(mockPlugin);
         this.clearDatabase(db);
         // mocks
@@ -216,17 +214,16 @@ public class DatabaseTest {
         CanvasCopy mockCanvasCopy = mocks.mockCanvasCopy(mockCanvas);
         Player[] players = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas, "test", players[0]);
+        MapArt savedArt = publish(db, mockCanvas, "test", players[0]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", players[0].getName(), savedArt.getArtistName());
-        //op save should work
         when(players[1].isOp()).thenReturn(true);
-        MapArt savedArt2 = db.saveArtwork(mockCanvasCopy, "test", players[1]);
-        Assert.assertNotNull("Artwork should have been updated!", savedArt2);
+        Assert.assertThrows(DuplicateArtworkException.class, () -> db.saveArtwork(mockCanvasCopy, "test", players[1]));
+        Assert.assertEquals(savedArt.getMapId(), db.getArtwork("test").orElseThrow().getMapId());
     }
 
     @Test
-    public void testUpdateArtworkAdminPlayer() throws Exception {
+    public void testRejectOverwriteByAdminPlayer() throws Exception {
         IDatabase db = new Database(mockPlugin);
         this.clearDatabase(db);
         // mocks
@@ -234,13 +231,12 @@ public class DatabaseTest {
         CanvasCopy mockCanvasCopy = mocks.mockCanvasCopy(mockCanvas);
         Player[] players = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas, "test", players[0]);
+        MapArt savedArt = publish(db, mockCanvas, "test", players[0]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", players[0].getName(), savedArt.getArtistName());
-        // Admin update should work
         when(players[1].hasPermission(any(String.class))).thenReturn(true);
-        MapArt savedArt2 = db.saveArtwork(mockCanvasCopy, "test", players[1]);
-        Assert.assertNotNull("Artwork should have been updated!", savedArt2);
+        Assert.assertThrows(DuplicateArtworkException.class, () -> db.saveArtwork(mockCanvasCopy, "test", players[1]));
+        Assert.assertEquals(savedArt.getMapId(), db.getArtwork("test").orElseThrow().getMapId());
     }
 
     @Test
@@ -251,7 +247,7 @@ public class DatabaseTest {
         Canvas mockCanvas = mocks.getRandomMockCanvases(1)[0];
         Player player = mocks.getRandomMockPlayers(1)[0];
 
-        MapArt savedArt = db.saveArtwork(mockCanvas, "test", player);
+        MapArt savedArt = publish(db, mockCanvas, "test", player);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player.getName(), savedArt.getArtistName());
         db.renameArtwork(savedArt, "testrename");
@@ -269,9 +265,9 @@ public class DatabaseTest {
         Canvas[] mockCanvas = mocks.getRandomMockCanvases(3);
         Player[] player = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas[0], "test", player[0]);
-        db.saveArtwork(mockCanvas[1], "test2", player[0]);
-        db.saveArtwork(mockCanvas[2], "testPlayer2_1", player[1]);
+        MapArt savedArt = publish(db, mockCanvas[0], "test", player[0]);
+        publish(db, mockCanvas[1], "test2", player[0]);
+        publish(db, mockCanvas[2], "testPlayer2_1", player[1]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player[0].getName(), savedArt.getArtistName());
         List<UUID> artists = db.listArtists();
@@ -288,9 +284,9 @@ public class DatabaseTest {
         Canvas[] mockCanvas = mocks.getRandomMockCanvases(3);
         Player[] player = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas[0], "test", player[0]);
-        db.saveArtwork(mockCanvas[1], "test2", player[0]);
-        db.saveArtwork(mockCanvas[2], "testPlayer2_1", player[1]);
+        MapArt savedArt = publish(db, mockCanvas[0], "test", player[0]);
+        publish(db, mockCanvas[1], "test2", player[0]);
+        publish(db, mockCanvas[2], "testPlayer2_1", player[1]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player[0].getName(), savedArt.getArtistName());
         List<UUID> artists = db.listArtists(player[0].getUniqueId());
@@ -310,9 +306,9 @@ public class DatabaseTest {
         Canvas[] mockCanvas = mocks.getRandomMockCanvases(3);
         Player[] player = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas[0], "test", player[0]);
-        db.saveArtwork(mockCanvas[1], "test2", player[0]);
-        db.saveArtwork(mockCanvas[2], "testPlayer2_1", player[1]);
+        MapArt savedArt = publish(db, mockCanvas[0], "test", player[0]);
+        publish(db, mockCanvas[1], "test2", player[0]);
+        publish(db, mockCanvas[2], "testPlayer2_1", player[1]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player[0].getName(), savedArt.getArtistName());
         List<MapArt> artworks = db.listMapArt();
@@ -328,9 +324,9 @@ public class DatabaseTest {
         Canvas[] mockCanvas = mocks.getRandomMockCanvases(3);
         Player[] player = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas[0], "test", player[0]);
-        db.saveArtwork(mockCanvas[1], "test2", player[0]);
-        db.saveArtwork(mockCanvas[2], "testPlayer2_1", player[1]);
+        MapArt savedArt = publish(db, mockCanvas[0], "test", player[0]);
+        publish(db, mockCanvas[1], "test2", player[0]);
+        publish(db, mockCanvas[2], "testPlayer2_1", player[1]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player[0].getName(), savedArt.getArtistName());
         List<MapArt> artworks = db.listMapArt(player[0].getUniqueId());
@@ -346,9 +342,9 @@ public class DatabaseTest {
         Canvas[] mockCanvas = mocks.getRandomMockCanvases(3);
         Player[] player = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas[0], "test", player[0]);
-        db.saveArtwork(mockCanvas[1], "test2", player[0]);
-        db.saveArtwork(mockCanvas[2], "testPlayer2_1", player[1]);
+        MapArt savedArt = publish(db, mockCanvas[0], "test", player[0]);
+        publish(db, mockCanvas[1], "test2", player[0]);
+        publish(db, mockCanvas[2], "testPlayer2_1", player[1]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player[0].getName(), savedArt.getArtistName());
         boolean found = db.containsArtwork(mockCanvas[0].getMapId());
@@ -367,9 +363,9 @@ public class DatabaseTest {
         Canvas[] mockCanvas = mocks.getRandomMockCanvases(3);
         Player[] player = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas[0], "test", player[0]);
-        db.saveArtwork(mockCanvas[1], "test2", player[0]);
-        db.saveArtwork(mockCanvas[2], "testPlayer2_1", player[1]);
+        MapArt savedArt = publish(db, mockCanvas[0], "test", player[0]);
+        publish(db, mockCanvas[1], "test2", player[0]);
+        publish(db, mockCanvas[2], "testPlayer2_1", player[1]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player[0].getName(), savedArt.getArtistName());
         boolean found = db.containsArtwork(savedArt,false);
@@ -384,14 +380,38 @@ public class DatabaseTest {
         Canvas[] mockCanvas = mocks.getRandomMockCanvases(3);
         Player[] player = mocks.getRandomMockPlayers(2);
 
-        MapArt savedArt = db.saveArtwork(mockCanvas[0], "test", player[0]);
+        MapArt savedArt = publish(db, mockCanvas[0], "test", player[0]);
         MapArt test = new MapArt(32, savedArt.getTitle(), savedArt.getArtistPlayer().getUniqueId(), savedArt.getArtistName(),savedArt.getDate());
-        db.saveArtwork(mockCanvas[1], "test2", player[0]);
-        db.saveArtwork(mockCanvas[2], "testPlayer2_1", player[1]);
+        publish(db, mockCanvas[1], "test2", player[0]);
+        publish(db, mockCanvas[2], "testPlayer2_1", player[1]);
         Assert.assertNotNull("Database save returned null!", savedArt);
         Assert.assertEquals("Artist name not saved correctly", player[0].getName(), savedArt.getArtistName());
         boolean found = db.containsArtwork(test,true);
         Assert.assertTrue("Artwork 0 not found.", found);
+    }
+
+    @Test
+    public void titleIsReservedAcrossBothSizes() throws Exception {
+        IDatabase db = new Database(mockPlugin);
+        clearDatabase(db);
+        Player player = mocks.getRandomMockPlayers(1)[0];
+        Canvas[] canvases = mocks.getRandomMockCanvases(2);
+        MapArt original = publish(db, canvases[0], "test", player);
+        Map draft = new Map(canvases[1].getMapId());
+        byte[] pixels = new byte[Map.Size.MAX.value];
+        db.initializeDraft(draft, pixels, 64);
+        Assert.assertThrows(DuplicateArtworkException.class, () -> db.saveArtwork(canvases[1], "test", player));
+        Assert.assertEquals(original.getMapId(), db.getArtwork("test").orElseThrow().getMapId());
+        Assert.assertEquals(32, db.getArtworkCompressedMap(original.getMapId()).orElseThrow().verifiedImage().width());
+        Assert.assertEquals(64, db.getArtworkCompressedMap(draft.getMapId()).orElseThrow().verifiedImage().width());
+        db.saveArtwork(canvases[1], "test64", player);
+        SQLException error = Assert.assertThrows(SQLException.class, () -> db.saveInProgressArt(draft, pixels, 64));
+        Assert.assertEquals("Stale or published draft " + draft.getMapId(), error.getMessage());
+    }
+
+    private MapArt publish(IDatabase db, Canvas canvas, String title, Player player) throws Exception {
+        db.initializeDraft(new Map(canvas.getMapId()), new byte[Map.Size.MAX.value], 32);
+        return db.saveArtwork(canvas, title, player);
     }
 
     private void clearDatabase(IDatabase db) throws SQLException, NoSuchFieldException, IllegalAccessException {

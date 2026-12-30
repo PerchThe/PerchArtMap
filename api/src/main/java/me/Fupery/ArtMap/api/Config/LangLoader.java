@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map.Entry;
 import java.util.logging.Level;
 
-import javax.annotation.Nonnull;
+import org.jetbrains.annotations.NotNull;
 
 class LangLoader {
     private IArtMap plugin;
@@ -84,7 +84,7 @@ class LangLoader {
         return lang.getString(key);
     }
 
-    @Nonnull
+    @NotNull
     String[] loadArray(String key) {
         List<String> messages = lang.getStringList(key);
         if (messages.isEmpty()) {

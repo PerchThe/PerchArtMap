@@ -17,7 +17,7 @@ public class ProtocolHandler {
         try {
             ProtocolLibrary.getProtocolManager();
             packetReceiver = new ProtocolLibReceiver();
-            Bukkit.getLogger().info("[ArtMap] Using ProtocolLib PacketReciever.");
+            Bukkit.getLogger().info("[ArtMap] Using ProtocolLib packet receiver.");
         } catch (Exception | NoClassDefFoundError e) {
             throw new ArtMapException("ProtocolLib could not be hooked! Please install a compatible version of ProtocolLib.");
         }

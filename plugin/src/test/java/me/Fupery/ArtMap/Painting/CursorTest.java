@@ -6,7 +6,7 @@ import me.Fupery.ArtMap.IO.PixelTableManager;
 
 public class CursorTest {
 
-    private static int resolutionFactor = 1;
+    private static int resolutionFactor = 4;
 
     public static void main(String[] args) {
             //North facing = 0
