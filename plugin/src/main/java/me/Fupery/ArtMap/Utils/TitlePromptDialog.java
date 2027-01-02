@@ -56,7 +56,7 @@ public final class TitlePromptDialog {
 				.lifetime(Duration.ofMinutes(10))
 				.build();
 
-		ActionButton confirmBtn = ActionButton.builder(color("&#48ab76" + confirmLabel))
+		ActionButton confirmBtn = ActionButton.builder(color("&#98fbcb✔ &f" + confirmLabel))
 				.tooltip(color("&#48ab76" + confirmLabel + "\n\n&#7db597Click here &fto confirm this title."))
 				.width(130)
 				.action(DialogAction.customClick((res, aud) -> {
@@ -70,7 +70,7 @@ public final class TitlePromptDialog {
 				}, opts))
 				.build();
 
-		ActionButton cancelBtn = ActionButton.builder(color("&cCancel"))
+		ActionButton cancelBtn = ActionButton.builder(color("&#ffb3b3Cancel"))
 				.tooltip(color("&#7db597Click here &fto cancel."))
 				.width(110)
 				.action(DialogAction.customClick((res, aud) -> {
